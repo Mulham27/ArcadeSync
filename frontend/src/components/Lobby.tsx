@@ -27,9 +27,9 @@ export default function Lobby({ onCreateRoom, onJoinRoom, error }: LobbyProps) {
 
       <div className="text-center">
         <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-400 via-purple-400 to-rose-400 bg-clip-text text-transparent">
-          ArcadeSync
+          Multiplayer Arena
         </h1>
-        <p className="mt-2 text-slate-400 text-sm font-medium">Real-time multiplayer Tic-Tac-Toe</p>
+        <p className="mt-2 text-slate-400 text-sm font-medium">Establish a secure connection for real-time combat</p>
       </div>
 
       {/* Error message */}

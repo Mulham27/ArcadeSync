@@ -52,9 +52,9 @@ export default function ModeSelect({ onSelectMode, gameType }: ModeSelectProps) 
 
       <div className="text-center">
         <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-400 via-purple-400 to-rose-400 bg-clip-text text-transparent">
-          ArcadeSync
+          ArcadeSync Nexus
         </h1>
-        <p className="mt-2 text-slate-400 text-sm font-medium">Choose your game mode to begin</p>
+        <p className="mt-2 text-slate-400 text-sm font-medium">Select your battle mode to begin</p>
       </div>
 
       {/* Mode cards */}

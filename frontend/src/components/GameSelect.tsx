@@ -39,9 +39,9 @@ export default function GameSelect({ onSelectGame }: GameSelectProps) {
           <span className="text-4xl">🕹️</span>
         </div>
         <h1 className="text-4xl font-black tracking-tight text-white mb-2">
-          Pick Your Game
+          Select Your Arcade Adventure
         </h1>
-        <p className="text-slate-400 text-sm font-medium">Ready for some arcade action?</p>
+        <p className="text-slate-400 text-sm font-medium">Choose a universe and dive into the action!</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 w-full">
