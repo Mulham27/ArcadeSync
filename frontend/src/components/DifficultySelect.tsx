@@ -49,8 +49,8 @@ export default function DifficultySelect({ onSelectDifficulty, onBack }: Difficu
       {/* Header */}
       <div className="text-center">
         <div className="text-5xl mb-3">🤖</div>
-        <h2 className="text-3xl font-extrabold tracking-tight text-white">Choose Difficulty</h2>
-        <p className="mt-2 text-slate-400 text-sm font-medium">How hard do you want the AI to play?</p>
+        <h2 className="text-3xl font-extrabold tracking-tight text-white">Select AI Intelligence</h2>
+        <p className="mt-2 text-slate-400 text-sm font-medium">Configure your robotic opponent's skill level</p>
       </div>
 
       {/* Difficulty cards */}

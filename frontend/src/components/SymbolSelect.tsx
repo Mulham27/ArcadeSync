@@ -42,7 +42,7 @@ export default function SymbolSelect({ onSelectSymbol, onBack }: SymbolSelectPro
           <span className="text-slate-600">or</span>
           <span className="text-emerald-400 font-black">O</span>
         </div>
-        <h2 className="text-3xl font-extrabold tracking-tight text-white font-serif">Pick Your Symbol</h2>
+        <h2 className="text-3xl font-extrabold tracking-tight text-white font-serif">Choose Your Avatar</h2>
         <p className="mt-2 text-slate-400 text-sm font-medium">In Tic-Tac-Toe, X always goes first!</p>
       </div>
 
