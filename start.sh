@@ -6,12 +6,6 @@ cd "$(dirname "$0")"
 
 echo "🎮 ArcadeSync — Starting up..."
 
-# Install root deps (concurrently)
-if [ ! -d node_modules ]; then
-  echo "📦 Installing root dependencies..."
-  npm install
-fi
-
 # Install backend deps
 if [ ! -d backend/node_modules ]; then
   echo "📦 Installing backend dependencies..."
@@ -27,6 +21,15 @@ fi
 echo ""
 echo "🚀 Starting backend  → http://localhost:3001"
 echo "🌐 Starting frontend → http://localhost:5173"
+echo "Press Ctrl+C to stop both."
 echo ""
 
-npm run dev
+# Start backend in the background
+(cd backend && npm run dev) &
+BACKEND_PID=$!
+
+# Ensure backend stops when the script exits (e.g., via Ctrl+C)
+trap "kill $BACKEND_PID 2>/dev/null" EXIT
+
+# Start frontend in the foreground
+(cd frontend && npm run dev)
