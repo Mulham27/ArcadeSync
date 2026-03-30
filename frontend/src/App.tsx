@@ -3,26 +3,27 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, Copy, Loader2 } from "@/lib/icons";
 
 import { useSocket } from "@/hooks/useSocket";
-import { useLocalGame } from "@/hooks/useLocalGame";
-import { useAIGame } from "@/hooks/useAIGame";
-import type { TicTacToeGameState, Player, AppPhase, GameMode, AIDifficulty, GameType } from "@/types/game";
+import { useLocalGame } from "./features/tictactoe/hooks/useLocalGame";
+import { useAIGame } from "./features/tictactoe/hooks/useAIGame";
+import type { Player, TicTacToeGameState } from "./features/tictactoe/types";
+import type { AppPhase, GameMode, AIDifficulty, GameType } from "./types/game";
 
-import GameSelect from "@/components/GameSelect";
-import ModeSelect from "@/components/ModeSelect";
-import DifficultySelect from "@/components/DifficultySelect";
-import Lobby from "@/components/Lobby";
-import Board from "@/components/Board";
-import SymbolSelect from "@/components/SymbolSelect";
+import GameSelect from "./features/lobby/components/GameSelect";
+import ModeSelect from "./features/lobby/components/ModeSelect";
+import DifficultySelect from "./features/lobby/components/DifficultySelect";
+import Lobby from "./features/lobby/components/Lobby";
+import Board from "./features/tictactoe/components/Board";
+import SymbolSelect from "./features/tictactoe/components/SymbolSelect";
 
 // UI Components
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 // New game components
-import SnakeGame from "@/games/snake/SnakeGame";
-import PacmanGame from "@/games/pacman/PacmanGame";
-import UnoGame from "@/games/uno/UnoGame";
-import Game2048 from "@/games/game2048/Game2048";
+import SnakeGame from "./features/snake/components/SnakeGame";
+import PacmanGame from "./features/pacman/components/PacmanGame";
+import UnoGame from "./features/uno/components/UnoGame";
+import Game2048 from "./features/game2048/components/Game2048";
 
 // ── Helper: convert local/AI state to the shared TicTacToeGameState shape ──────────────
 function toGameState(
