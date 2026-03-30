@@ -36,6 +36,13 @@ const GAMES: { type: GameType; emoji: string; title: string; desc: string; gradi
     desc: "Race to empty your hand! Play cards, call UNO, and outsmart your opponents.",
     gradient: "from-red-600 to-orange-500",
   },
+  {
+    type: "2048",
+    emoji: "🔢",
+    title: "2048 Duel",
+    desc: "Race to build the 2048 tile! Play online or vs AI.",
+    gradient: "from-amber-500 to-orange-600",
+  },
 ];
 
 export default function GameSelect({ onSelectGame }: GameSelectProps) {

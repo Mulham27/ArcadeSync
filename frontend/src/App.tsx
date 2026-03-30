@@ -15,6 +15,7 @@ import SymbolSelect from "./components/SymbolSelect";
 import SnakeGame from "./games/snake/SnakeGame";
 import PacmanGame from "./games/pacman/PacmanGame";
 import UnoGame from "./games/uno/UnoGame";
+import Game2048 from "./games/game2048/Game2048";
 
 // ── Helper: convert local/AI state to the shared TicTacToeGameState shape ──────────────
 function toGameState(
@@ -114,6 +115,9 @@ export default function App() {
     setMode(selectedMode);
     if (selectedMode === "ai") {
       setPhase("difficulty_select");
+    } else if (selectedMode === "online" && gameType === "2048") {
+      // 2048 online needs a room lobby (but no symbol select)
+      setPhase("lobby");
     } else if (gameType === "tictactoe") {
       setPhase("symbol_select");
     } else {
@@ -161,8 +165,24 @@ export default function App() {
   };
 
   // ── Online Handlers ───────────────────────────
-  const handleCreateRoom = () => socket.emit("create_room", { symbol: preferredSymbol });
-  const handleJoinRoom   = (id: string) => socket.emit("join_room", { roomId: id });
+  const handleCreateRoom = () => {
+    if (gameType === "2048") {
+      // For 2048, generate a room ID client-side; Game2048 component handles socket join
+      const id = Math.random().toString(36).substring(2, 8).toUpperCase();
+      setRoomId(id);
+      setPhase("playing"); // Game2048 shows its own waiting overlay
+    } else {
+      socket.emit("create_room", { symbol: preferredSymbol });
+    }
+  };
+  const handleJoinRoom = (id: string) => {
+    if (gameType === "2048") {
+      setRoomId(id);
+      setPhase("playing"); // Game2048 shows its own waiting overlay
+    } else {
+      socket.emit("join_room", { roomId: id });
+    }
+  };
   const handleOnlineMove = (index: number) => socket.emit("make_move", { roomId, index });
 
   // ── Render Helpers ────────────────────────────
@@ -217,6 +237,19 @@ export default function App() {
 
     if (gameType === "uno") {
       return <UnoGame mode={mode} difficulty={difficulty} onLeave={handleBack} />;
+    }
+
+    if (gameType === "2048") {
+      return (
+        <Game2048
+          socket={socket}
+          roomId={roomId}
+          playerId={socket.id || "player"}
+          mode={mode}
+          aiDifficulty={difficulty}
+          onLeave={handleBack}
+        />
+      );
     }
 
     return null;
