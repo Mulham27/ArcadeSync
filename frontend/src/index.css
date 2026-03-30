@@ -3,65 +3,59 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 263.4 70% 50.4%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 263.4 70% 50.4%;
+    --radius: 0.75rem;
+
+    /* Custom Arcade Accents */
+    --arcade-indigo: 243.4 75% 58.7%;
+    --arcade-emerald: 160.1 84.1% 39.4%;
+    --arcade-purple: 271.5 81.3% 55.9%;
+    --arcade-orange: 24.6 95% 53.1%;
+  }
+}
+
+@layer base {
   * {
-    box-sizing: border-box;
+    @apply border-border;
   }
   body {
-    margin: 0;
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 }
 
 @layer utilities {
-  /* ── Fade In ─────────────────────── */
-  .animate-fade-in {
-    animation: fadeIn 0.35s ease both;
+  .glass-card {
+    @apply bg-card/60 backdrop-blur-xl border border-white/10 shadow-2xl;
   }
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
+  
+  .neon-glow-primary {
+    box-shadow: 0 0 20px -5px hsl(var(--primary));
   }
-
-  /* ── Pulse slow ──────────────────── */
-  .animate-pulse-slow {
-    animation: pulseSlow 2s ease-in-out infinite;
-  }
-  @keyframes pulseSlow {
-    0%, 100% { opacity: 1; }
-    50%       { opacity: 0.4; }
-  }
-
-  /* ── Scale bounce ────────────────── */
-  .animate-bounce-in {
-    animation: bounceIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  }
-  @keyframes bounceIn {
-    from { opacity: 0; transform: scale(0.7); }
-    to   { opacity: 1; transform: scale(1); }
-  }
-
-  /* ── Slide up ────────────────────── */
-  .animate-slide-up {
-    animation: slideUp 0.3s ease both;
-  }
-  @keyframes slideUp {
-    from { opacity: 0; transform: translateY(20px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  /* ── Glow ring ───────────────────── */
-  .glow-indigo {
-    box-shadow: 0 0 24px rgba(99, 102, 241, 0.5);
-  }
-  .glow-emerald {
-    box-shadow: 0 0 24px rgba(16, 185, 129, 0.5);
-  }
-  .glow-rose {
-    box-shadow: 0 0 24px rgba(244, 63, 94, 0.5);
-  }
-  .glow-amber {
-    box-shadow: 0 0 24px rgba(251, 191, 36, 0.5);
+  
+  .neon-text-primary {
+    text-shadow: 0 0 10px hsl(var(--primary) / 0.5);
   }
 
   /* ── Canvas pixel-perfect ────────── */
@@ -75,3 +69,4 @@
   .scrollbar-hide::-webkit-scrollbar { display: none; }
   .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 }
+

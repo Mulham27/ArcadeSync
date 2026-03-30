@@ -1,79 +1,114 @@
-// ModeSelect.tsx
-// Landing screen – choose Online Multiplayer, Local Multiplayer, or AI
-
-import type { GameMode, GameType } from "../types/game";
+import { motion } from "framer-motion";
+import type { GameMode, GameType } from "@/types/game";
+import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { Globe, Users, Cpu, Zap } from "@/lib/icons";
 
 interface ModeSelectProps {
   onSelectMode: (mode: GameMode) => void;
   gameType: GameType;
 }
 
-const MODES: { mode: GameMode; emoji: string; title: string; desc: string; gradient: string; shadow: string }[] = [
+const MODES: { mode: GameMode; icon: any; title: string; desc: string; gradient: string }[] = [
   {
     mode: "online",
-    emoji: "🌐",
+    icon: Globe,
     title: "Online Multiplayer",
-    desc: "Play with a friend over the internet in real-time",
-    gradient: "from-indigo-600 to-purple-600",
-    shadow: "shadow-indigo-600/30",
+    desc: "Battle friends across the digital grid",
+    gradient: "from-indigo-500/20 to-indigo-500/5",
   },
   {
     mode: "local",
-    emoji: "👥",
+    icon: Users,
     title: "Local Multiplayer",
-    desc: "Take turns with a friend on the same device",
-    gradient: "from-emerald-600 to-teal-600",
-    shadow: "shadow-emerald-600/30",
+    desc: "Shared screen combat for two players",
+    gradient: "from-emerald-500/20 to-emerald-500/5",
   },
   {
     mode: "ai",
-    emoji: "🤖",
-    title: "Play vs AI",
-    desc: "Challenge the computer — pick your difficulty",
-    gradient: "from-rose-600 to-orange-500",
-    shadow: "shadow-rose-600/30",
+    icon: Cpu,
+    title: "Challenge AI",
+    desc: "Test your skills against the machine",
+    gradient: "from-rose-500/20 to-rose-500/5",
   },
 ];
 
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, x: -20 },
+  visible: { opacity: 1, x: 0 },
+};
+
 export default function ModeSelect({ onSelectMode, gameType }: ModeSelectProps) {
-  // Filter modes based on game type (e.g., hide Local for Pac-Man)
   const availableModes = MODES.filter(m => {
     if (gameType === "pacman" && m.mode === "local") return false;
     return true;
   });
 
   return (
-    <div className="flex flex-col items-center gap-8 w-full max-w-sm animate-fade-in">
+    <motion.div 
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="flex flex-col items-center gap-8 w-full max-w-sm"
+    >
+      <motion.div variants={itemVariants} className="relative">
+        <div className="absolute inset-0 bg-primary/20 blur-2xl rounded-full animate-pulse" />
+        <div className="relative flex items-center justify-center w-24 h-24 rounded-3xl bg-slate-900 border border-white/10 shadow-2xl text-5xl">
+          <Zap className="w-12 h-12 text-primary" />
+        </div>
+      </motion.div>
 
-      {/* Hero */}
-      <div className="flex items-center justify-center w-24 h-24 rounded-3xl bg-gradient-to-br from-indigo-500 to-purple-600 shadow-2xl shadow-indigo-500/40 text-5xl">
-        ⚡
-      </div>
-
-      <div className="text-center">
-        <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-400 via-purple-400 to-rose-400 bg-clip-text text-transparent">
-          ArcadeSync Nexus
+      <motion.div variants={itemVariants} className="text-center space-y-2">
+        <h1 className="text-4xl font-black tracking-tight text-white">
+          Select <span className="text-primary">Mode</span>
         </h1>
-        <p className="mt-2 text-slate-400 text-sm font-medium">Select your battle mode to begin</p>
-      </div>
+        <p className="text-muted-foreground text-sm font-medium">Choose your theater of operations</p>
+      </motion.div>
 
-      {/* Mode cards */}
-      <div className="flex flex-col gap-3 w-full">
-        {availableModes.map(({ mode, emoji, title, desc, gradient, shadow }) => (
-          <button
-            key={mode}
-            id={`btn-mode-${mode}`}
-            onClick={() => onSelectMode(mode)}
-            className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl font-semibold bg-gradient-to-r ${gradient} hover:opacity-90 active:scale-95 transition-all shadow-xl ${shadow} text-white text-left`}
-          >
-            <span className="text-3xl shrink-0">{emoji}</span>
-            <div>
-              <div className="font-bold text-base">{title}</div>
-              <div className="text-xs font-normal opacity-80 mt-0.5">{desc}</div>
-            </div>
-          </button>
+      <div className="flex flex-col gap-4 w-full">
+        {availableModes.map(({ mode, icon: Icon, title, desc, gradient }) => (
+          <motion.div key={mode} variants={itemVariants}>
+            <button
+              onClick={() => onSelectMode(mode)}
+              className="w-full group text-left outline-none transition-transform active:scale-95"
+            >
+              <Card className={cn(
+                "relative overflow-hidden border-white/5 transition-all duration-300",
+                "group-hover:border-primary/40 group-hover:bg-primary/5",
+                "bg-slate-900/40"
+              )}>
+                <CardContent className="p-5 flex items-center gap-5">
+                  <div className={cn(
+                    "flex-shrink-0 w-12 h-12 rounded-2xl bg-gradient-to-br flex items-center justify-center shadow-lg transition-transform duration-500 group-hover:scale-110",
+                    gradient
+                  )}>
+                    <Icon className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="flex-1 space-y-1">
+                    <div className="font-bold text-white group-hover:text-primary transition-colors">{title}</div>
+                    <div className="text-[10px] uppercase font-black tracking-widest text-muted-foreground group-hover:text-slate-300 transition-colors">
+                      {desc}
+                    </div>
+                  </div>
+                </CardContent>
+                
+                {/* Glossy sweep */}
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
+              </Card>
+            </button>
+          </motion.div>
         ))}
       </div>
-    </div>
+    </motion.div>
   );
 }

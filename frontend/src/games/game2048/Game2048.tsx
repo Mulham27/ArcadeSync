@@ -1,34 +1,36 @@
 import React, { useEffect, useReducer, useCallback, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Trophy, Skull, RefreshCw, LogOut, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Zap, Clock, Users } from "@/lib/icons";
 import type { Socket } from "socket.io-client";
 import { createBoard, applyMove, hasWon, hasLost, aiPickDirection } from "./game2048Logic";
 import type { Board, Direction } from "./game2048Logic";
-import type { GameMode, AIDifficulty } from "../../types/game";
+import type { GameMode, AIDifficulty } from "@/types/game";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 // ─── Tile palette ──────────────────────────────────────────────────────────
 
-const TILE_PALETTE: Record<number, { bg: string; color: string }> = {
-  0:    { bg: "#1e293b",   color: "transparent" },
-  2:    { bg: "#eee4da",   color: "#776e65" },
-  4:    { bg: "#ede0c8",   color: "#776e65" },
-  8:    { bg: "#f2b179",   color: "#f9f6f2" },
-  16:   { bg: "#f59563",   color: "#f9f6f2" },
-  32:   { bg: "#f67c5f",   color: "#f9f6f2" },
-  64:   { bg: "#f65e3b",   color: "#f9f6f2" },
-  128:  { bg: "#edcf72",   color: "#f9f6f2" },
-  256:  { bg: "#edcc61",   color: "#f9f6f2" },
-  512:  { bg: "#edc850",   color: "#f9f6f2" },
-  1024: { bg: "#edc53f",   color: "#f9f6f2" },
-  2048: { bg: "#edc22e",   color: "#f9f6f2" },
+const TILE_PALETTE: Record<number, { bg: string; color: string; glow?: string }> = {
+  0:    { bg: "bg-slate-800/60",  color: "text-transparent" },
+  2:    { bg: "bg-amber-50",      color: "text-stone-700" },
+  4:    { bg: "bg-amber-100",     color: "text-stone-700" },
+  8:    { bg: "bg-orange-400",    color: "text-white",  glow: "shadow-orange-400/50" },
+  16:   { bg: "bg-orange-500",    color: "text-white",  glow: "shadow-orange-500/50" },
+  32:   { bg: "bg-red-500",       color: "text-white",  glow: "shadow-red-500/50" },
+  64:   { bg: "bg-red-600",       color: "text-white",  glow: "shadow-red-600/60" },
+  128:  { bg: "bg-yellow-400",    color: "text-white",  glow: "shadow-yellow-400/60" },
+  256:  { bg: "bg-yellow-500",    color: "text-white",  glow: "shadow-yellow-500/60" },
+  512:  { bg: "bg-amber-500",     color: "text-white",  glow: "shadow-amber-500/60" },
+  1024: { bg: "bg-primary",       color: "text-white",  glow: "shadow-primary/70" },
+  2048: { bg: "bg-emerald-400",   color: "text-white",  glow: "shadow-emerald-400/80" },
 };
 
-function tileColors(val: number) {
-  return TILE_PALETTE[val] ?? { bg: "#3c3a32", color: "#f9f6f2" };
-}
-
 function tileFontSize(val: number): string {
-  if (val >= 1024) return "1.1rem";
-  if (val >= 128)  return "1.4rem";
-  return "1.8rem";
+  if (val >= 1024) return "text-lg";
+  if (val >= 128)  return "text-xl";
+  return "text-2xl";
 }
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -59,24 +61,19 @@ type OnlineAction =
   | { type: "GAME_OVER"; winner: string; reason: string; players: PlayerInfo[]; boards: Record<string, Board> };
 
 const initialOnlineState: OnlineState = {
-  boards: {},
-  players: [],
-  status: "waiting",
-  countdown: null,
-  winner: null,
-  endReason: null,
-  lastMover: null,
+  boards: {}, players: [], status: "waiting",
+  countdown: null, winner: null, endReason: null, lastMover: null,
 };
 
 function onlineReducer(state: OnlineState, action: OnlineAction): OnlineState {
   switch (action.type) {
-    case "JOINED":       return { ...state };
-    case "PLAYER_UPDATE":return { ...state, players: action.players };
-    case "COUNTDOWN":    return { ...state, status: "countdown", countdown: action.count };
-    case "START":        return { ...state, status: "playing", boards: action.boards, players: action.players, countdown: null };
-    case "BOARD_UPDATE": return { ...state, boards: action.boards, players: action.players, lastMover: action.movedBy };
-    case "GAME_OVER":    return { ...state, status: "finished", winner: action.winner, endReason: action.reason, players: action.players, boards: action.boards };
-    default:             return state;
+    case "JOINED":        return { ...state };
+    case "PLAYER_UPDATE": return { ...state, players: action.players };
+    case "COUNTDOWN":     return { ...state, status: "countdown", countdown: action.count };
+    case "START":         return { ...state, status: "playing", boards: action.boards, players: action.players, countdown: null };
+    case "BOARD_UPDATE":  return { ...state, boards: action.boards, players: action.players, lastMover: action.movedBy };
+    case "GAME_OVER":     return { ...state, status: "finished", winner: action.winner, endReason: action.reason, players: action.players, boards: action.boards };
+    default:              return state;
   }
 }
 
@@ -91,362 +88,136 @@ interface Game2048Props {
   onLeave: () => void;
 }
 
-// ─── Main Component ────────────────────────────────────────────────────────
-
-const AI_INTERVAL_MS: Record<AIDifficulty, number> = { easy: 2000, medium: 800, hard: 350 };
-
-export default function Game2048({ socket, roomId, playerId, mode, aiDifficulty = "medium", onLeave }: Game2048Props) {
-  // Online state (socket-driven)
-  const [online, dispatch] = useReducer(onlineReducer, initialOnlineState);
-
-  // Offline state (local / ai)
-  const [boards, setBoards]     = useState<{ p1: Board | null; p2: Board | null }>({ p1: null, p2: null });
-  const [score, setScore]       = useState(0);
-  const [aiScore, setAiScore]   = useState(0);
-  const [status, setStatus]     = useState<"playing" | "p1_won" | "p2_won" | "p1_lost" | "p2_lost">("playing");
-
-  const moveCooldown = useRef<{ p1: boolean; p2: boolean }>({ p1: false, p2: false });
-  const moveCooldownOnline = useRef(false);
-  const touchOrigin  = useRef<{ x: number; y: number } | null>(null);
-  const aiLoopRef    = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // ── Init ──
-  useEffect(() => {
-    if (mode === "local" || mode === "ai") {
-      setBoards({ p1: createBoard(), p2: createBoard() });
-      setScore(0);
-      setAiScore(0);
-      setStatus("playing");
-    }
-  }, [mode]);
-
-  // ── AI loop (offline ai mode) ──
-  useEffect(() => {
-    if (mode !== "ai") return;
-    if (status !== "playing") {
-      if (aiLoopRef.current) clearInterval(aiLoopRef.current);
-      return;
-    }
-
-    aiLoopRef.current = setInterval(() => {
-      setBoards(prev => {
-        if (!prev.p2) return prev;
-        const dir = aiPickDirection(prev.p2, aiDifficulty);
-        const { board: next, score: gained, moved } = applyMove(prev.p2, dir);
-        if (!moved) return prev;
-        setAiScore(s => s + gained);
-        if (hasWon(next)) setStatus("p2_won");
-        else if (hasLost(next)) setStatus("p1_won"); // AI lost so p1 won
-        return { ...prev, p2: next };
-      });
-    }, AI_INTERVAL_MS[aiDifficulty]);
-
-    return () => { if (aiLoopRef.current) clearInterval(aiLoopRef.current); };
-  }, [mode, aiDifficulty, status]);
-
-  // ── Socket (online mode) ──
-  useEffect(() => {
-    if (mode !== "online") return;
-
-    socket.emit("2048:join", { roomId, playerId });
-
-    const onJoined      = () => dispatch({ type: "JOINED" });
-    const onPlayerUpdate= (d: { players: PlayerInfo[] }) => dispatch({ type: "PLAYER_UPDATE", players: d.players });
-    const onCountdown   = (d: { count: number }) => dispatch({ type: "COUNTDOWN", count: d.count });
-    const onStart       = (d: { boards: Record<string, Board>; players: PlayerInfo[] }) => dispatch({ type: "START", boards: d.boards, players: d.players });
-    const onBoardUpdate = (d: { boards: Record<string, Board>; players: PlayerInfo[]; movedBy: string }) => dispatch({ type: "BOARD_UPDATE", boards: d.boards, players: d.players, movedBy: d.movedBy });
-    const onGameOver    = (d: { winner: string; reason: string; players: PlayerInfo[]; boards: Record<string, Board> }) => dispatch({ type: "GAME_OVER", winner: d.winner, reason: d.reason, players: d.players, boards: d.boards });
-
-    socket.on("2048:joined",       onJoined);
-    socket.on("2048:playerUpdate", onPlayerUpdate);
-    socket.on("2048:countdown",    onCountdown);
-    socket.on("2048:start",        onStart);
-    socket.on("2048:boardUpdate",  onBoardUpdate);
-    socket.on("2048:gameOver",     onGameOver);
-
-    return () => {
-      socket.off("2048:joined",       onJoined);
-      socket.off("2048:playerUpdate", onPlayerUpdate);
-      socket.off("2048:countdown",    onCountdown);
-      socket.off("2048:start",        onStart);
-      socket.off("2048:boardUpdate",  onBoardUpdate);
-      socket.off("2048:gameOver",     onGameOver);
-    };
-  }, [socket, roomId, playerId, mode]);
-
-  // ── Move (offline) ──
-  const moveOffline = useCallback((playerKey: "p1" | "p2", dir: Direction) => {
-    if (status !== "playing") return;
-    if (moveCooldown.current[playerKey]) return;
-    moveCooldown.current[playerKey] = true;
-    setTimeout(() => { moveCooldown.current[playerKey] = false; }, 150);
-
-    setBoards(prev => {
-      const b = prev[playerKey];
-      if (!b) return prev;
-      const { board: next, score: gained, moved } = applyMove(b, dir);
-      if (!moved) return prev;
-      
-      if (playerKey === "p1") setScore(s => s + gained);
-      else setAiScore(s => s + gained);
-
-      if (hasWon(next)) setStatus(playerKey === "p1" ? "p1_won" : "p2_won");
-      else if (hasLost(next)) setStatus(playerKey === "p1" ? "p1_lost" : "p2_lost");
-      
-      return { ...prev, [playerKey]: next };
-    });
-  }, [status]);
-
-  // ── Move (online) ──
-  const moveOnline = useCallback((dir: Direction) => {
-    if (online.status !== "playing") return;
-    if (moveCooldownOnline.current) return;
-    moveCooldownOnline.current = true;
-    setTimeout(() => { moveCooldownOnline.current = false; }, 150);
-    socket.emit("2048:move", { roomId, direction: dir });
-  }, [online.status, socket, roomId]);
-
-  // ── Keyboard ──
-  const handleKey = useCallback((e: KeyboardEvent) => {
-    const p1Dir = { w: "up", s: "down", a: "left", d: "right" }[e.key] as Direction | undefined;
-    const p2Dir = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[e.key] as Direction | undefined;
-    
-    if (mode === "online") {
-        const dir = p1Dir || p2Dir;
-        if (dir) {
-            if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) e.preventDefault();
-            moveOnline(dir);
-        }
-        return;
-    }
-
-    if (mode === "ai") {
-        const dir = p1Dir || p2Dir;
-        if (dir) {
-            if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) e.preventDefault();
-            moveOffline("p1", dir);
-        }
-        return;
-    }
-
-    if (mode === "local") {
-        if (p1Dir) moveOffline("p1", p1Dir);
-        if (p2Dir) {
-           e.preventDefault();
-           moveOffline("p2", p2Dir);
-        }
-    }
-  }, [mode, moveOnline, moveOffline]);
-
-  useEffect(() => {
-    window.addEventListener("keydown", handleKey, { passive: false });
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [handleKey]);
-
-  // ── Touch / swipe ──
-  function onTouchStart(e: React.TouchEvent) {
-    touchOrigin.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-  }
-  function onTouchEnd(e: React.TouchEvent) {
-    if (!touchOrigin.current) return;
-    const dx = e.changedTouches[0].clientX - touchOrigin.current.x;
-    const dy = e.changedTouches[0].clientY - touchOrigin.current.y;
-    let dir: Direction | null = null;
-    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 30) dir = dx > 0 ? "right" : "left";
-    else if (Math.abs(dy) > 30) dir = dy > 0 ? "down" : "up";
-    if (dir) {
-        if (mode === "online") moveOnline(dir);
-        else moveOffline("p1", dir);
-    }
-    touchOrigin.current = null;
-  }
-
-  // ── Restart (offline) ──
-  function restart() {
-    setBoards({ p1: createBoard(), p2: createBoard() });
-    setScore(0);
-    setAiScore(0);
-    setStatus("playing");
-  }
-
-  // ── Render Helpers ──
-  const isOnline = mode === "online";
-  const myPlayer    = online.players.find(p => p.socketId === socket.id);
-  const otherPlayer = online.players.find(p => p.socketId !== socket.id);
-
-  const leftBoard = isOnline ? (socket.id ? online.boards[socket.id] : null) : boards.p1;
-  const rightBoard = isOnline ? online.boards[otherPlayer?.socketId || "AI"] : boards.p2;
-
-  let p1Win = false, p1Loss = false, p2Win = false, p2Loss = false;
-  if (!isOnline) {
-     if (status === "p1_won")  { p1Win = true; p2Loss = true; }
-     if (status === "p2_lost") { p1Win = true; p2Loss = true; }
-     if (status === "p2_won")  { p2Win = true; p1Loss = true; }
-     if (status === "p1_lost") { p2Win = true; p1Loss = true; }
-  }
-
-  const renderBoard = (
-    b: Board | null | undefined, 
-    key: string, 
-    title: string, 
-    scoreValue: number, 
-    controlsText: string,
-    isWinner: boolean,
-    isLoser: boolean,
-    glow: boolean
-  ) => (
-    <div key={key} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center", padding: "0 4px" }}>
-         <span style={{ fontSize: "0.85rem", color: "#94a3b8", fontWeight: 700 }}>{controlsText}</span>
-         <ScoreCard label={title} score={scoreValue} glow={glow} />
-      </div>
-      <div style={S.boardWrap}>
-        <div style={S.board}>
-          {(b ?? blankBoard()).map((row, r) =>
-            row.map((val, c) => <Tile key={`${r}-${c}`} val={val} />)
-          )}
-        </div>
-        {isWinner && (
-          <Overlay>
-            <span style={S.overlayBig}>🏆</span>
-            <p style={S.overlayMain}>Winner</p>
-          </Overlay>
-        )}
-        {isLoser && (
-          <Overlay>
-            <span style={S.overlayBig}>💀</span>
-            <p style={S.overlayMain}>Stuck</p>
-          </Overlay>
-        )}
-      </div>
-    </div>
-  );
-
-  return (
-    <div style={S.root} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      
-      {/* ── Main Layout (Flex Wrap for Side-by-Side or Stacked) ── */}
-      <div style={{ ...S.title, marginBottom: 16 }}>
-          {mode === "online" ? "2048 Duel" : mode === "ai" ? "2048 vs AI" : "2048 Local"}
-      </div>
-
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 32, width: "100%" }}>
-        {renderBoard(
-          leftBoard, "p1", "You", 
-          isOnline ? (myPlayer?.score ?? 0) : score, 
-          mode === "local" ? "WASD" : "WSAD / ARROWS", 
-          p1Win, p1Loss, isOnline && online.lastMover === socket.id
-        )}
-        {renderBoard(
-          rightBoard, "p2", mode === "local" ? "Opponent" : "Opponent (AI)", 
-          isOnline ? (otherPlayer?.score ?? 0) : aiScore, 
-          mode === "local" ? "ARROWS" : "Auto", 
-          p2Win, p2Loss, isOnline && online.lastMover === (otherPlayer?.socketId || "AI")
-        )}
-      </div>
-
-      {/* ── Global Online Overlays ── */}
-      {isOnline && online.status === "waiting" && (
-        <GlobalOverlay>
-          <p style={S.overlaySub}>Room <code style={S.roomCode}>{roomId}</code></p>
-          <p style={S.overlayMain}>Waiting for opponent…</p>
-          <p style={S.overlayHint}>Share the room code with a friend</p>
-        </GlobalOverlay>
-      )}
-      {isOnline && online.status === "countdown" && (
-        <GlobalOverlay><span style={S.overlayBig}>{online.countdown}</span></GlobalOverlay>
-      )}
-      {isOnline && online.status === "finished" && (
-        <GlobalOverlay>
-          <span style={S.overlayBig}>{online.winner === socket.id ? "🏆" : "😔"}</span>
-          <p style={S.overlayMain}>{online.winner === socket.id ? "You win!" : "Opponent wins"}</p>
-          <p style={S.overlayHint}>{endReasonLabel(online.endReason)}</p>
-          <button style={S.btn} onClick={onLeave}>Leave Match</button>
-        </GlobalOverlay>
-      )}
-
-      {/* ── Global Offline Overlays ── */}
-      {!isOnline && status !== "playing" && (
-        <div style={{ marginTop: 16 }}>
-           <button style={S.btn} onClick={restart}>Play Again</button>
-        </div>
-      )}
-
-      {/* ── D-Pad (mobile) ── */}
-      <DPad onDir={isOnline ? moveOnline : (d) => moveOffline("p1", d)} disabled={isOnline ? online.status !== "playing" : status !== "playing"} />
-
-      {/* ── Leave button ── */}
-      {!isOnline && (
-        <button style={{ ...S.btn, background: "#334155", marginTop: 4 }} onClick={onLeave}>
-          ← Back
-        </button>
-      )}
-    </div>
-  );
-}
-
 // ─── Sub-components ────────────────────────────────────────────────────────
 
 function Tile({ val }: { val: number }) {
-  const { bg, color } = tileColors(val);
+  const palette = TILE_PALETTE[val] ?? { bg: "bg-slate-700", color: "text-white", glow: "shadow-slate-700/50" };
   return (
-    <div style={{
-      ...S.tile,
-      background: bg,
-      color,
-      fontSize: tileFontSize(val),
-      transform: val ? "scale(1)" : "scale(0.97)",
-      transition: "background 0.08s ease, transform 0.08s ease",
-    }}>
+    <motion.div
+      layout
+      initial={val ? { scale: 0.6, opacity: 0 } : false}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 400, damping: 20 }}
+      className={cn(
+        "flex items-center justify-center rounded-xl font-black select-none",
+        "w-full aspect-square shadow-md",
+        palette.bg, palette.color,
+        val && palette.glow ? `shadow-lg ${palette.glow}` : "",
+        tileFontSize(val),
+      )}
+    >
       {val !== 0 ? val : ""}
-    </div>
+    </motion.div>
   );
 }
 
-function ScoreCard({ label, score, glow, align = "left" }: {
-  label: string; score: number; glow?: boolean; align?: "left" | "right"
+function ScorePanel({ label, score, glow, controls }: {
+  label: string; score: number; glow?: boolean; controls: string;
 }) {
   return (
-    <div style={{ ...S.scoreCard, textAlign: align, boxShadow: glow ? "0 0 12px #f59563aa" : "none" }}>
-      <div style={S.scoreLabel}>{label}</div>
-      <div style={S.scoreValue}>{score.toLocaleString()}</div>
+    <div className="flex flex-col gap-1">
+      <div className={cn(
+        "flex flex-col items-center px-4 py-2 rounded-2xl border transition-all duration-300",
+        glow
+          ? "bg-primary/10 border-primary/40 shadow-[0_0_20px_rgba(124,58,237,0.2)]"
+          : "bg-white/5 border-white/5"
+      )}>
+        <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">{label}</span>
+        <span className="text-2xl font-black italic tracking-tighter text-white">{score.toLocaleString()}</span>
+      </div>
+      <span className="text-[9px] font-black uppercase tracking-widest text-center text-slate-700">{controls}</span>
     </div>
   );
 }
 
-function Overlay({ children }: { children: React.ReactNode }) {
+function BoardGrid({ board }: { board: Board | null | undefined }) {
+  const b = board ?? Array.from({ length: 4 }, () => Array(4).fill(0));
   return (
-    <div style={S.overlay}>{children}</div>
+    <div className="grid grid-cols-4 gap-2 p-3 bg-slate-950 rounded-2xl border border-white/5 shadow-2xl w-full max-w-[320px]">
+      {b.map((row, r) =>
+        row.map((val, c) => <Tile key={`${r}-${c}`} val={val} />)
+      )}
+    </div>
   );
 }
 
-function GlobalOverlay({ children }: { children: React.ReactNode }) {
+function BoardCard({
+  board, label, score, controls, isWinner, isLoser, isActive,
+}: {
+  board: Board | null | undefined;
+  label: string;
+  score: number;
+  controls: string;
+  isWinner: boolean;
+  isLoser: boolean;
+  isActive: boolean;
+}) {
   return (
-    <div style={S.globalOverlay}>
-       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, background: "#0f172a", padding: 32, borderRadius: 16, border: "2px solid #334155" }}>
-          {children}
-       </div>
-    </div>
+    <motion.div
+      animate={{ scale: isActive ? 1.02 : 1 }}
+      transition={{ type: "spring", stiffness: 300, damping: 20 }}
+      className="flex flex-col items-center gap-3"
+    >
+      <ScorePanel label={label} score={score} glow={isActive} controls={controls} />
+      <div className="relative w-full max-w-[320px]">
+        <BoardGrid board={board} />
+        <AnimatePresence>
+          {isWinner && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-slate-950/80 backdrop-blur-md gap-3"
+            >
+              <Trophy className="w-10 h-10 text-primary" />
+              <span className="text-xl font-black italic uppercase text-white tracking-tighter">Winner!</span>
+            </motion.div>
+          )}
+          {isLoser && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-slate-950/80 backdrop-blur-md gap-3"
+            >
+              <Skull className="w-10 h-10 text-rose-500" />
+              <span className="text-xl font-black italic uppercase text-rose-400 tracking-tighter">Stuck</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </motion.div>
   );
 }
 
 function DPad({ onDir, disabled }: { onDir: (d: Direction) => void; disabled: boolean }) {
-  const B = (dir: Direction, label: string) => (
-    <button key={dir} style={{ ...S.dpadBtn, opacity: disabled ? 0.35 : 1 }}
-      onPointerDown={e => { e.preventDefault(); if (!disabled) onDir(dir); }}>
-      {label}
-    </button>
+  const Btn = ({ dir, icon }: { dir: Direction; icon: React.ReactNode }) => (
+    <Button
+      size="icon"
+      variant="secondary"
+      disabled={disabled}
+      onPointerDown={e => { e.preventDefault(); if (!disabled) onDir(dir); }}
+      className="w-12 h-12 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 active:scale-90 touch-none"
+    >
+      {icon}
+    </Button>
   );
   return (
-    <div style={S.dpad}>
-      <div style={S.dpadRow}>{B("up", "▲")}</div>
-      <div style={S.dpadRow}>{B("left", "◀")}<div style={{ width: 52 }} />{B("right", "▶")}</div>
-      <div style={S.dpadRow}>{B("down", "▼")}</div>
+    <div className="flex flex-col items-center gap-1 mt-2">
+      <div className="flex justify-center"><Btn dir="up" icon={<ArrowUp className="w-4 h-4" />} /></div>
+      <div className="flex gap-1">
+        <Btn dir="left" icon={<ArrowLeft className="w-4 h-4" />} />
+        <div className="w-12 h-12" />
+        <Btn dir="right" icon={<ArrowRight className="w-4 h-4" />} />
+      </div>
+      <div className="flex justify-center"><Btn dir="down" icon={<ArrowDown className="w-4 h-4" />} /></div>
     </div>
   );
 }
 
-// ─── Helpers ───────────────────────────────────────────────────────────────
+// ─── Main Component ────────────────────────────────────────────────────────
+
+const AI_INTERVAL_MS: Record<AIDifficulty, number> = { easy: 2000, medium: 800, hard: 350 };
 
 function blankBoard(): Board {
   return Array.from({ length: 4 }, () => Array(4).fill(0));
@@ -462,76 +233,305 @@ function endReasonLabel(reason: string | null): string {
   }
 }
 
-// ─── Styles ────────────────────────────────────────────────────────────────
+export default function Game2048({ socket, roomId, playerId, mode, aiDifficulty = "medium", onLeave }: Game2048Props) {
+  const [online, dispatch] = useReducer(onlineReducer, initialOnlineState);
+  const [boards, setBoards] = useState<{ p1: Board | null; p2: Board | null }>({ p1: null, p2: null });
+  const [score, setScore]   = useState(0);
+  const [aiScore, setAiScore] = useState(0);
+  const [status, setStatus] = useState<"playing" | "p1_won" | "p2_won" | "p1_lost" | "p2_lost">("playing");
 
-// Smaller board size to accommodate two boards side-by-side
-const BOARD_PX = Math.min(280, (typeof window !== "undefined" ? window.innerWidth / 2 : 200) - 24);
-const TILE_PX  = (BOARD_PX - 5 * 6) / 4;
+  const moveCooldown = useRef<{ p1: boolean; p2: boolean }>({ p1: false, p2: false });
+  const moveCooldownOnline = useRef(false);
+  const touchOrigin  = useRef<{ x: number; y: number } | null>(null);
+  const aiLoopRef    = useRef<ReturnType<typeof setInterval> | null>(null);
 
-const S: Record<string, React.CSSProperties> = {
-  root: {
-    display: "flex", flexDirection: "column", alignItems: "center",
-    gap: 16, padding: 16, userSelect: "none", fontFamily: "'Inter', sans-serif",
-    width: "100%", maxWidth: 800, margin: "0 auto", overflowX: "hidden",
-  },
-  title: { fontWeight: 800, fontSize: "1.5rem", color: "#e2e8f0", letterSpacing: "-0.02em" },
-  scoreCard: {
-    minWidth: 78, padding: "6px 12px", borderRadius: 8,
-    background: "#1e293b", transition: "box-shadow 0.2s",
-  },
-  scoreLabel: { fontSize: "0.65rem", color: "#64748b", textTransform: "uppercase", letterSpacing: 1, fontWeight: 700 },
-  scoreValue: { fontSize: "1.2rem", fontWeight: 800, color: "#f8fafc" },
-  boardWrap: { position: "relative" },
-  board: {
-    display: "grid",
-    gridTemplateColumns: `repeat(4, ${TILE_PX}px)`,
-    gap: 6, padding: 6,
-    background: "#0f172a",
-    borderRadius: 12,
-    boxShadow: "0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)",
-  },
-  tile: {
-    width: TILE_PX, height: TILE_PX,
-    display: "flex", alignItems: "center", justifyContent: "center",
-    fontWeight: 800, borderRadius: 6,
-    boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
-  },
-  overlay: {
-    position: "absolute", inset: 0, borderRadius: 12,
-    background: "rgba(2, 6, 23, 0.85)", backdropFilter: "blur(4px)",
-    display: "flex", flexDirection: "column", alignItems: "center",
-    justifyContent: "center", gap: 10,
-  },
-  globalOverlay: {
-    position: "fixed", inset: 0, zIndex: 100,
-    background: "rgba(0, 0, 0, 0.7)", backdropFilter: "blur(6px)",
-    display: "flex", flexDirection: "column", alignItems: "center",
-    justifyContent: "center",
-  },
-  overlayBig: { fontSize: "3rem", lineHeight: 1 },
-  overlayMain: { fontSize: "1.2rem", fontWeight: 800, color: "#f8fafc", margin: 0 },
-  overlaySub: { fontSize: "0.8rem", color: "#64748b", margin: 0, textAlign: "center" },
-  overlayHint: { fontSize: "0.75rem", color: "#475569", margin: 0, textAlign: "center" },
-  roomCode: {
-    background: "#1e293b", color: "#fbbf24", padding: "2px 8px",
-    borderRadius: 4, fontFamily: "monospace", fontWeight: 700, fontSize: "1rem",
-  },
-  btn: {
-    marginTop: 4, padding: "10px 24px", borderRadius: 8,
-    background: "linear-gradient(135deg, #6366f1, #8b5cf6)",
-    color: "#fff", fontWeight: 700, fontSize: "0.9rem",
-    border: "none", cursor: "pointer",
-    boxShadow: "0 4px 12px rgba(99,102,241,0.4)",
-    transition: "opacity 0.15s",
-  },
-  dpad: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4, marginTop: 4 },
-  dpadRow: { display: "flex", gap: 4 },
-  dpadBtn: {
-    width: 52, height: 52,
-    background: "#1e293b", border: "1px solid #334155",
-    borderRadius: 8, fontSize: "1.1rem", cursor: "pointer",
-    color: "#94a3b8", fontWeight: 700, touchAction: "none",
-    display: "flex", alignItems: "center", justifyContent: "center",
-    transition: "opacity 0.15s",
-  },
-};
+  useEffect(() => {
+    if (mode === "local" || mode === "ai") {
+      setBoards({ p1: createBoard(), p2: createBoard() });
+      setScore(0); setAiScore(0); setStatus("playing");
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode !== "ai") return;
+    if (status !== "playing") { if (aiLoopRef.current) clearInterval(aiLoopRef.current); return; }
+    aiLoopRef.current = setInterval(() => {
+      setBoards(prev => {
+        if (!prev.p2) return prev;
+        const dir = aiPickDirection(prev.p2, aiDifficulty);
+        const { board: next, score: gained, moved } = applyMove(prev.p2, dir);
+        if (!moved) return prev;
+        setAiScore(s => s + gained);
+        if (hasWon(next)) setStatus("p2_won");
+        else if (hasLost(next)) setStatus("p1_won");
+        return { ...prev, p2: next };
+      });
+    }, AI_INTERVAL_MS[aiDifficulty]);
+    return () => { if (aiLoopRef.current) clearInterval(aiLoopRef.current); };
+  }, [mode, aiDifficulty, status]);
+
+  useEffect(() => {
+    if (mode !== "online") return;
+    socket.emit("2048:join", { roomId, playerId });
+    const onJoined       = () => dispatch({ type: "JOINED" });
+    const onPlayerUpdate = (d: { players: PlayerInfo[] }) => dispatch({ type: "PLAYER_UPDATE", players: d.players });
+    const onCountdown    = (d: { count: number }) => dispatch({ type: "COUNTDOWN", count: d.count });
+    const onStart        = (d: { boards: Record<string, Board>; players: PlayerInfo[] }) => dispatch({ type: "START", boards: d.boards, players: d.players });
+    const onBoardUpdate  = (d: { boards: Record<string, Board>; players: PlayerInfo[]; movedBy: string }) => dispatch({ type: "BOARD_UPDATE", boards: d.boards, players: d.players, movedBy: d.movedBy });
+    const onGameOver     = (d: { winner: string; reason: string; players: PlayerInfo[]; boards: Record<string, Board> }) => dispatch({ type: "GAME_OVER", winner: d.winner, reason: d.reason, players: d.players, boards: d.boards });
+    socket.on("2048:joined", onJoined); socket.on("2048:playerUpdate", onPlayerUpdate);
+    socket.on("2048:countdown", onCountdown); socket.on("2048:start", onStart);
+    socket.on("2048:boardUpdate", onBoardUpdate); socket.on("2048:gameOver", onGameOver);
+    return () => {
+      socket.off("2048:joined", onJoined); socket.off("2048:playerUpdate", onPlayerUpdate);
+      socket.off("2048:countdown", onCountdown); socket.off("2048:start", onStart);
+      socket.off("2048:boardUpdate", onBoardUpdate); socket.off("2048:gameOver", onGameOver);
+    };
+  }, [socket, roomId, playerId, mode]);
+
+  const moveOffline = useCallback((playerKey: "p1" | "p2", dir: Direction) => {
+    if (status !== "playing") return;
+    if (moveCooldown.current[playerKey]) return;
+    moveCooldown.current[playerKey] = true;
+    setTimeout(() => { moveCooldown.current[playerKey] = false; }, 150);
+    setBoards(prev => {
+      const b = prev[playerKey];
+      if (!b) return prev;
+      const { board: next, score: gained, moved } = applyMove(b, dir);
+      if (!moved) return prev;
+      if (playerKey === "p1") setScore(s => s + gained);
+      else setAiScore(s => s + gained);
+      if (hasWon(next)) setStatus(playerKey === "p1" ? "p1_won" : "p2_won");
+      else if (hasLost(next)) setStatus(playerKey === "p1" ? "p1_lost" : "p2_lost");
+      return { ...prev, [playerKey]: next };
+    });
+  }, [status]);
+
+  const moveOnline = useCallback((dir: Direction) => {
+    if (online.status !== "playing") return;
+    if (moveCooldownOnline.current) return;
+    moveCooldownOnline.current = true;
+    setTimeout(() => { moveCooldownOnline.current = false; }, 150);
+    socket.emit("2048:move", { roomId, direction: dir });
+  }, [online.status, socket, roomId]);
+
+  const handleKey = useCallback((e: KeyboardEvent) => {
+    const p1Dir = { w: "up", s: "down", a: "left", d: "right" }[e.key] as Direction | undefined;
+    const p2Dir = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[e.key] as Direction | undefined;
+    if (mode === "online") { const dir = p1Dir || p2Dir; if (dir) { if (p2Dir) e.preventDefault(); moveOnline(dir); } return; }
+    if (mode === "ai") { const dir = p1Dir || p2Dir; if (dir) { if (p2Dir) e.preventDefault(); moveOffline("p1", dir); } return; }
+    if (mode === "local") { if (p1Dir) moveOffline("p1", p1Dir); if (p2Dir) { e.preventDefault(); moveOffline("p2", p2Dir); } }
+  }, [mode, moveOnline, moveOffline]);
+
+  useEffect(() => {
+    window.addEventListener("keydown", handleKey, { passive: false });
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [handleKey]);
+
+  function onTouchStart(e: React.TouchEvent) { touchOrigin.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
+  function onTouchEnd(e: React.TouchEvent) {
+    if (!touchOrigin.current) return;
+    const dx = e.changedTouches[0].clientX - touchOrigin.current.x;
+    const dy = e.changedTouches[0].clientY - touchOrigin.current.y;
+    let dir: Direction | null = null;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 30) dir = dx > 0 ? "right" : "left";
+    else if (Math.abs(dy) > 30) dir = dy > 0 ? "down" : "up";
+    if (dir) { if (mode === "online") moveOnline(dir); else moveOffline("p1", dir); }
+    touchOrigin.current = null;
+  }
+
+  function restart() { setBoards({ p1: createBoard(), p2: createBoard() }); setScore(0); setAiScore(0); setStatus("playing"); }
+
+  const isOnline    = mode === "online";
+  const myPlayer    = online.players.find(p => p.socketId === socket.id);
+  const otherPlayer = online.players.find(p => p.socketId !== socket.id);
+  const leftBoard   = isOnline ? (socket.id ? online.boards[socket.id] : null) : boards.p1;
+  const rightBoard  = isOnline ? online.boards[otherPlayer?.socketId || "AI"] : boards.p2;
+
+  let p1Win = false, p1Loss = false, p2Win = false, p2Loss = false;
+  if (!isOnline) {
+    if (status === "p1_won" || status === "p2_lost") { p1Win = true; p2Loss = true; }
+    if (status === "p2_won" || status === "p1_lost") { p2Win = true; p1Loss = true; }
+  } else if (online.status === "finished") {
+    p1Win = online.winner === socket.id;
+    p2Win = online.winner !== socket.id && online.winner !== null;
+  }
+
+  const modeLabel = mode === "online" ? "2048 Duel" : mode === "ai" ? "2048 vs AI" : "2048 Local";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex flex-col items-center gap-6 py-4 select-none w-full max-w-3xl mx-auto px-4"
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between w-full">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-black italic tracking-tighter text-white uppercase">{modeLabel}</h1>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="border-white/5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+              <Zap className="w-2.5 h-2.5 mr-1" />
+              {mode === "ai" ? `AI: ${aiDifficulty}` : mode === "local" ? "Local Co-op" : "Online Ranked"}
+            </Badge>
+          </div>
+        </div>
+        <Button variant="ghost" size="sm" onClick={onLeave} className="text-muted-foreground hover:text-white opacity-50 hover:opacity-100 rounded-xl font-black uppercase tracking-widest text-xs">
+          <LogOut className="w-4 h-4 mr-1" /> Quit
+        </Button>
+      </div>
+
+      {/* Dual boards */}
+      <div className="flex flex-wrap justify-center gap-8 w-full">
+        <BoardCard
+          board={leftBoard}
+          label="You"
+          score={isOnline ? (myPlayer?.score ?? 0) : score}
+          controls={mode === "local" ? "WASD" : "WASD / Arrows"}
+          isWinner={p1Win}
+          isLoser={p1Loss}
+          isActive={isOnline ? online.lastMover === socket.id : false}
+        />
+        <BoardCard
+          board={rightBoard ?? blankBoard()}
+          label={mode === "local" ? "Player 2" : "Opponent AI"}
+          score={isOnline ? (otherPlayer?.score ?? 0) : aiScore}
+          controls={mode === "local" ? "Arrows" : "Auto"}
+          isWinner={p2Win}
+          isLoser={p2Loss}
+          isActive={isOnline ? online.lastMover === (otherPlayer?.socketId || "AI") : false}
+        />
+      </div>
+
+      {/* D-Pad (touch) */}
+      <DPad
+        onDir={isOnline ? moveOnline : (d) => moveOffline("p1", d)}
+        disabled={isOnline ? online.status !== "playing" : status !== "playing"}
+      />
+
+      {/* Offline: Play Again */}
+      <AnimatePresence>
+        {!isOnline && status !== "playing" && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            className="flex gap-4"
+          >
+            <Button onClick={restart} className="h-12 px-8 rounded-2xl font-black uppercase tracking-widest group">
+              <RefreshCw className="mr-2 h-4 w-4 group-hover:rotate-180 transition-transform" />
+              Play Again
+            </Button>
+            <Button variant="ghost" onClick={onLeave} className="h-12 px-8 rounded-2xl font-black uppercase tracking-widest text-muted-foreground hover:text-white">
+              <LogOut className="mr-2 h-4 w-4" />
+              Quit
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Online overlays */}
+      <AnimatePresence>
+        {isOnline && online.status === "waiting" && (
+          <motion.div
+            key="waiting"
+            initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
+            animate={{ opacity: 1, backdropFilter: "blur(12px)" }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70"
+          >
+            <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }}>
+              <Card className="border-white/10 bg-slate-900 shadow-2xl w-80">
+                <CardContent className="p-10 flex flex-col items-center gap-6 text-center">
+                  <div className="relative">
+                    <div className="absolute inset-0 bg-primary/20 blur-3xl" />
+                    <Users className="relative w-16 h-16 text-primary animate-pulse" />
+                  </div>
+                  <div className="space-y-2">
+                    <h2 className="text-2xl font-black italic tracking-tighter text-white uppercase">Awaiting Rival</h2>
+                    <p className="text-muted-foreground text-xs font-black uppercase tracking-widest">Share this code with a friend</p>
+                    <div className="mt-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 font-mono text-primary font-black text-xl tracking-widest">{roomId}</div>
+                  </div>
+                  <Button variant="ghost" onClick={onLeave} className="w-full rounded-2xl text-muted-foreground font-black uppercase tracking-widest">
+                    <LogOut className="mr-2 h-4 w-4" /> Abort
+                  </Button>
+                </CardContent>
+              </Card>
+            </motion.div>
+          </motion.div>
+        )}
+
+        {isOnline && online.status === "countdown" && (
+          <motion.div
+            key="countdown"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md"
+          >
+            <motion.div
+              key={online.countdown}
+              initial={{ scale: 3, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0, opacity: 0 }}
+              className="text-9xl font-black italic text-primary tracking-tighter"
+              style={{ textShadow: "0 0 60px rgba(124,58,237,0.8)" }}
+            >
+              {online.countdown}
+            </motion.div>
+          </motion.div>
+        )}
+
+        {isOnline && online.status === "finished" && (
+          <motion.div
+            key="finished"
+            initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
+            animate={{ opacity: 1, backdropFilter: "blur(16px)" }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6"
+          >
+            <motion.div initial={{ scale: 0.9, y: 30, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} transition={{ type: "spring", damping: 15 }}>
+              <Card className="w-full max-w-sm border-white/10 bg-slate-900 shadow-[0_0_100px_-20px_rgba(124,58,237,0.3)]">
+                <CardContent className="p-10 flex flex-col items-center gap-8">
+                  <div className="relative">
+                    <div className="absolute inset-0 bg-primary/20 blur-3xl rounded-full" />
+                    {online.winner === socket.id
+                      ? <Trophy className="relative w-16 h-16 text-primary mx-auto" />
+                      : <Skull className="relative w-16 h-16 text-rose-500 mx-auto" />
+                    }
+                  </div>
+                  <div className="text-center space-y-2">
+                    <h2 className="text-3xl font-black italic tracking-tighter text-white uppercase">
+                      {online.winner === socket.id ? "Victory" : "Defeated"}
+                    </h2>
+                    <p className="text-muted-foreground font-black uppercase tracking-widest text-[10px]">
+                      {endReasonLabel(online.endReason)}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 w-full">
+                    {online.players.map(p => (
+                      <div key={p.socketId} className={cn(
+                        "p-3 rounded-2xl border text-center",
+                        p.socketId === online.winner ? "bg-primary/10 border-primary/40" : "bg-white/5 border-white/5 opacity-50"
+                      )}>
+                        <div className="text-[9px] font-black uppercase text-muted-foreground">{p.socketId === socket.id ? "You" : "Rival"}</div>
+                        <div className="text-xl font-black italic text-white">{p.score.toLocaleString()}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-500">
+                    <Clock className="w-3 h-3" /> {endReasonLabel(online.endReason)}
+                  </div>
+                  <Button onClick={onLeave} className="w-full h-12 rounded-2xl font-black uppercase tracking-widest">
+                    <LogOut className="mr-2 h-4 w-4" /> Leave Match
+                  </Button>
+                </CardContent>
+              </Card>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}

@@ -1,21 +1,28 @@
 import { useEffect, useState } from "react";
-import { useSocket } from "./hooks/useSocket";
-import { useLocalGame } from "./hooks/useLocalGame";
-import { useAIGame } from "./hooks/useAIGame";
-import type { TicTacToeGameState, Player, AppPhase, GameMode, AIDifficulty, GameType } from "./types/game";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronLeft, Copy, Loader2 } from "@/lib/icons";
 
-import GameSelect from "./components/GameSelect";
-import ModeSelect from "./components/ModeSelect";
-import DifficultySelect from "./components/DifficultySelect";
-import Lobby from "./components/Lobby";
-import Board from "./components/Board";
-import SymbolSelect from "./components/SymbolSelect";
+import { useSocket } from "@/hooks/useSocket";
+import { useLocalGame } from "@/hooks/useLocalGame";
+import { useAIGame } from "@/hooks/useAIGame";
+import type { TicTacToeGameState, Player, AppPhase, GameMode, AIDifficulty, GameType } from "@/types/game";
+
+import GameSelect from "@/components/GameSelect";
+import ModeSelect from "@/components/ModeSelect";
+import DifficultySelect from "@/components/DifficultySelect";
+import Lobby from "@/components/Lobby";
+import Board from "@/components/Board";
+import SymbolSelect from "@/components/SymbolSelect";
+
+// UI Components
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 
 // New game components
-import SnakeGame from "./games/snake/SnakeGame";
-import PacmanGame from "./games/pacman/PacmanGame";
-import UnoGame from "./games/uno/UnoGame";
-import Game2048 from "./games/game2048/Game2048";
+import SnakeGame from "@/games/snake/SnakeGame";
+import PacmanGame from "@/games/pacman/PacmanGame";
+import UnoGame from "@/games/uno/UnoGame";
+import Game2048 from "@/games/game2048/Game2048";
 
 // ── Helper: convert local/AI state to the shared TicTacToeGameState shape ──────────────
 function toGameState(
@@ -116,7 +123,6 @@ export default function App() {
     if (selectedMode === "ai") {
       setPhase("difficulty_select");
     } else if (selectedMode === "online" && gameType === "2048") {
-      // 2048 online needs a room lobby (but no symbol select)
       setPhase("lobby");
     } else if (gameType === "tictactoe") {
       setPhase("symbol_select");
@@ -167,10 +173,9 @@ export default function App() {
   // ── Online Handlers ───────────────────────────
   const handleCreateRoom = () => {
     if (gameType === "2048") {
-      // For 2048, generate a room ID client-side; Game2048 component handles socket join
       const id = Math.random().toString(36).substring(2, 8).toUpperCase();
       setRoomId(id);
-      setPhase("playing"); // Game2048 shows its own waiting overlay
+      setPhase("playing");
     } else {
       socket.emit("create_room", { symbol: preferredSymbol });
     }
@@ -178,7 +183,7 @@ export default function App() {
   const handleJoinRoom = (id: string) => {
     if (gameType === "2048") {
       setRoomId(id);
-      setPhase("playing"); // Game2048 shows its own waiting overlay
+      setPhase("playing");
     } else {
       socket.emit("join_room", { roomId: id });
     }
@@ -255,45 +260,108 @@ export default function App() {
     return null;
   };
 
+  const containerVariants = {
+    initial: { opacity: 0, scale: 0.95, y: 20 },
+    animate: { opacity: 1, scale: 1, y: 0 },
+    exit: { opacity: 0, scale: 1.05, y: -20 },
+  };
+
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
-      {/* Background glow */}
+    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-start pt-12 md:pt-20 p-4 relative overflow-hidden">
+      {/* Premium Background Glows */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -left-40 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl animate-pulse-slow" />
-        <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-purple-600/10 rounded-full blur-3xl animate-pulse-slow" />
+        <div className="absolute -top-[10%] -left-[10%] w-[50%] h-[50%] bg-primary/20 rounded-full blur-[120px] animate-pulse" />
+        <div className="absolute -bottom-[10%] -right-[10%] w-[50%] h-[50%] bg-arcade-purple/20 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: "1s" }} />
       </div>
 
-      <div className={`relative z-10 w-full ${phase === "playing" || phase === "over" ? "max-w-4xl" : "max-w-sm"} bg-slate-900/60 backdrop-blur-2xl border border-slate-700/50 rounded-[2.5rem] p-8 shadow-2xl transition-all duration-500`}>
-        
-        {phase !== "game_select" && (phase !== "playing" || gameType === "tictactoe") && (
-          <button onClick={handleBack} className="absolute top-8 left-8 text-slate-500 hover:text-white transition-colors flex items-center gap-1 text-sm font-bold opacity-60 hover:opacity-100">
-            ← Back
-          </button>
-        )}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={phase}
+          variants={containerVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-10 w-full"
+          style={{ maxWidth: (phase === "playing" || phase === "over") ? "1000px" : (phase === "game_select" ? "1200px" : "440px") }}
+        >
+          {phase === "game_select" ? (
+            <div className="relative w-full">
+              <GameSelect onSelectGame={handleSelectGame} />
+            </div>
+          ) : (
+            <Card className="glass-card overflow-hidden border-white/5 w-full">
+              <CardContent className="p-0 relative">
+                {/* Conditional Back Button */}
+                {(phase !== "playing" || gameType === "tictactoe") && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleBack}
+                    className="absolute top-6 left-6 text-muted-foreground hover:text-white transition-colors z-20"
+                  >
+                    <ChevronLeft className="h-4 w-4 mr-1" />
+                    Back
+                  </Button>
+                )}
 
-        {phase === "game_select" && <GameSelect onSelectGame={handleSelectGame} />}
-        {phase === "mode_select" && <ModeSelect onSelectMode={handleSelectMode} gameType={gameType} />}
-        {phase === "difficulty_select" && <DifficultySelect onSelectDifficulty={handleSelectDifficulty} onBack={handleBack} />}
-        {phase === "symbol_select" && <SymbolSelect onSelectSymbol={handleSelectSymbol} onBack={handleBack} />}
-        
-        {phase === "lobby" && <Lobby onCreateRoom={handleCreateRoom} onJoinRoom={handleJoinRoom} error={error} />}
-        
-        {phase === "waiting" && (
-          <div className="flex flex-col items-center gap-6 text-center">
-            <div className="text-5xl animate-bounce">⏳</div>
-            <h2 className="text-2xl font-black text-white">Room: {roomId}</h2>
-            <p className="text-slate-400 text-sm">Waiting for an opponent…</p>
-            <button onClick={() => navigator.clipboard.writeText(roomId)} className="text-xs text-indigo-400 font-bold hover:underline">Click to Copy ID</button>
-            <button onClick={handleBack} className="w-full py-3 rounded-2xl bg-slate-800 text-slate-300 font-bold hover:bg-slate-700 transition-all">Cancel</button>
-          </div>
-        )}
+                <div className="p-8">
+                  {phase === "mode_select" && <ModeSelect onSelectMode={handleSelectMode} gameType={gameType} />}
+                  {phase === "difficulty_select" && <DifficultySelect onSelectDifficulty={handleSelectDifficulty} onBack={handleBack} />}
+                  {phase === "symbol_select" && <SymbolSelect onSelectSymbol={handleSelectSymbol} onBack={handleBack} />}
+                  
+                  {phase === "lobby" && <Lobby onCreateRoom={handleCreateRoom} onJoinRoom={handleJoinRoom} error={error} />}
+                  
+                  {phase === "waiting" && (
+                    <div className="flex flex-col items-center gap-8 py-12 text-center animate-fade-in">
+                      <div className="relative">
+                        <div className="absolute inset-0 bg-primary/20 blur-2xl rounded-full animate-pulse" />
+                        <Loader2 className="h-16 w-16 text-primary animate-spin relative" />
+                      </div>
+                      <div className="space-y-2">
+                        <h2 className="text-3xl font-black text-white tracking-tight">Room: {roomId}</h2>
+                        <p className="text-muted-foreground font-medium">Waiting for an opponent…</p>
+                      </div>
+                      <div className="flex flex-col gap-3 w-full">
+                        <Button
+                          variant="secondary"
+                          onClick={() => navigator.clipboard.writeText(roomId)}
+                          className="w-full gap-2 font-bold py-6 group"
+                        >
+                          <Copy className="h-4 w-4 transition-transform group-active:scale-90" />
+                          Copy Room ID
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          onClick={handleBack}
+                          className="w-full text-muted-foreground hover:text-white"
+                        >
+                          Cancel Matchmaking
+                        </Button>
+                      </div>
+                    </div>
+                  )}
 
-        {(phase === "playing" || phase === "over") && renderGame()}
-      </div>
+                  {(phase === "playing" || phase === "over") && renderGame()}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </motion.div>
+      </AnimatePresence>
 
-      <p className="relative z-10 mt-8 text-slate-600 text-xs font-bold tracking-widest uppercase opacity-40 text-center">
-        ArcadeSync Premium · {gameType}
-      </p>
+      {/* Premium Footer */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 0.4 }}
+        className="relative z-10 mt-12 flex flex-col items-center gap-2"
+      >
+        <div className="h-px w-12 bg-white/20" />
+        <p className="text-slate-400 text-[10px] font-black tracking-[0.2em] uppercase">
+          ArcadeSync Premium · {gameType}
+        </p>
+      </motion.div>
     </div>
   );
 }
+

@@ -1,8 +1,8 @@
-// SymbolSelect.tsx
-// Lets player choose to be X or O.
-// X always goes first in Tic-Tac-Toe.
-
-import type { Player } from "../types/game";
+import { motion } from "framer-motion";
+import type { Player } from "@/types/game";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface SymbolSelectProps {
   onSelectSymbol: (symbol: Player) => void;
@@ -13,67 +13,106 @@ const SYMBOLS: {
   symbol: Player;
   title: string;
   subtitle: string;
-  color: string;
-  ring: string;
+  accent: string;
 }[] = [
   {
     symbol: "X",
-    title: "Play as X",
-    subtitle: "You make the first move",
-    color: "bg-rose-500/20 hover:bg-rose-500/30 border-rose-500/40 text-rose-400",
-    ring: "focus-visible:ring-rose-400",
+    title: "Vanguard X",
+    subtitle: "Command the first strike",
+    accent: "text-rose-400 bg-rose-500/10 border-rose-500/20",
   },
   {
     symbol: "O",
-    title: "Play as O",
-    subtitle: "You make the second move",
-    color: "bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500/40 text-emerald-400",
-    ring: "focus-visible:ring-emerald-400",
+    title: "Sentinel O",
+    subtitle: "Master the counter-play",
+    accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
   },
 ];
 
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, scale: 0.9 },
+  visible: { opacity: 1, scale: 1 },
+};
+
 export default function SymbolSelect({ onSelectSymbol, onBack }: SymbolSelectProps) {
   return (
-    <div className="flex flex-col items-center gap-8 w-full max-w-sm animate-fade-in text-center">
+    <motion.div 
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="flex flex-col items-center gap-10 w-full max-w-sm text-center"
+    >
       {/* Header */}
-      <div>
-        <div className="text-5xl mb-3 flex justify-center gap-4">
-          <span className="text-rose-400 font-black">X</span>
-          <span className="text-slate-600">or</span>
-          <span className="text-emerald-400 font-black">O</span>
+      <motion.div variants={itemVariants} className="space-y-4">
+        <div className="flex justify-center items-center gap-6 text-6xl font-black italic tracking-tighter">
+          <span className="text-rose-500 drop-shadow-[0_0_15px_rgba(244,63,94,0.5)]">X</span>
+          <span className="text-slate-700 text-2xl not-italic tracking-normal">VS</span>
+          <span className="text-emerald-500 drop-shadow-[0_0_15px_rgba(16,185,129,0.5)]">O</span>
         </div>
-        <h2 className="text-3xl font-extrabold tracking-tight text-white font-serif">Choose Your Avatar</h2>
-        <p className="mt-2 text-slate-400 text-sm font-medium">In Tic-Tac-Toe, X always goes first!</p>
-      </div>
+        <div className="space-y-1">
+          <h2 className="text-3xl font-black tracking-tight text-white uppercase italic">Choose Your Side</h2>
+          <p className="text-muted-foreground text-sm font-medium italic">Determine your destiny on the grid</p>
+        </div>
+      </motion.div>
 
       {/* Choice cards */}
-      <div className="flex flex-col gap-4 w-full">
-        {SYMBOLS.map(({ symbol, title, subtitle, color, ring }) => (
-          <button
-            key={symbol}
-            id={`btn-select-symbol-${symbol}`}
-            onClick={() => onSelectSymbol(symbol)}
-            className={`group w-full flex items-center justify-between gap-4 px-6 py-5 rounded-3xl border-2 font-semibold active:scale-[0.98] transition-all outline-none ${color} ${ring} focus-visible:ring-4 text-left shadow-lg`}
-          >
-            <div>
-              <div className="font-black text-xl tracking-tight">{title}</div>
-              <div className="text-sm font-medium opacity-80 mt-1">{subtitle}</div>
-            </div>
-            <span className={`text-4xl font-black transition-transform group-hover:scale-125 ${symbol === "X" ? "text-rose-400" : "text-emerald-400"}`}>
-              {symbol}
-            </span>
-          </button>
+      <div className="grid grid-cols-1 gap-4 w-full">
+        {SYMBOLS.map(({ symbol, title, subtitle, accent }) => (
+          <motion.div key={symbol} variants={itemVariants}>
+            <button
+              onClick={() => onSelectSymbol(symbol)}
+              className="w-full group text-left outline-none transition-transform active:scale-95"
+            >
+              <Card className={cn(
+                "relative overflow-hidden border-white/5 transition-all duration-300",
+                "group-hover:border-primary/40 group-hover:bg-primary/5",
+                "bg-slate-900/40 shadow-xl"
+              )}>
+                <CardContent className="p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <div className="font-black text-xl text-white group-hover:text-primary transition-colors tracking-tight italic">
+                      {title}
+                    </div>
+                    <div className="text-[10px] uppercase font-black tracking-[0.2em] text-muted-foreground group-hover:text-slate-300 transition-colors">
+                      {subtitle}
+                    </div>
+                  </div>
+                  <div className={cn(
+                    "w-16 h-16 rounded-2xl border flex items-center justify-center text-4xl font-black italic shadow-lg transition-all duration-500 group-hover:scale-110 group-hover:rotate-6",
+                    accent
+                  )}>
+                    {symbol}
+                  </div>
+                </CardContent>
+                
+                {/* Visual marker */}
+                <div className={cn("absolute left-0 top-0 bottom-0 w-1", accent.split(' ')[2])} />
+              </Card>
+            </button>
+          </motion.div>
         ))}
       </div>
 
-      {/* Back */}
-      <button
-        id="btn-back-from-symbol-select"
-        onClick={onBack}
-        className="w-full py-4 rounded-2xl font-bold bg-slate-800/80 hover:bg-slate-700/80 active:scale-95 transition-all text-slate-400 text-sm border border-slate-700/50 hover:text-slate-200"
-      >
-        ← Back
-      </button>
-    </div>
+      {/* Back button */}
+      <motion.div variants={itemVariants} className="w-full">
+        <Button
+          variant="ghost"
+          onClick={onBack}
+          className="w-full text-muted-foreground hover:text-white font-black tracking-widest uppercase text-xs"
+        >
+          ← Return to Command Center
+        </Button>
+      </motion.div>
+    </motion.div>
   );
 }

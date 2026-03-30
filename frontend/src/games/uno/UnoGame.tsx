@@ -1,13 +1,16 @@
-// games/uno/UnoGame.tsx
-// Main UNO game component — fully redesigned with a professional table layout.
-
 import { useState } from "react";
-import type { GameMode, AIDifficulty } from "../../types/game";
+import { motion, AnimatePresence } from "framer-motion";
+import { RefreshCw, LogOut, Trophy, ShieldCheck, Zap, Globe, MessageSquare, ArrowRight } from "@/lib/icons";
+import type { GameMode, AIDifficulty } from "@/types/game";
 import type { UnoGameState, UnoCard as UnoCardType, UnoColor } from "./unoTypes";
 import { getPlayableCards, colorHex } from "./unoLogic";
 import { UnoCardComponent, UnoCardBack, ColorPicker } from "./UnoCard";
 import { useLocalUno } from "./useLocalUno";
 import { useAIUno } from "./useAIUno";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 interface UnoGameProps {
   mode: GameMode;
@@ -22,43 +25,54 @@ function OpponentZone({ player, isTheirTurn }: {
   isTheirTurn: boolean;
 }) {
   const count = player.hand.length;
-  // Fan of face-down cards, max 12 shown
   const shown = Math.min(count, 12);
 
   return (
-    <div className={`flex flex-col items-center gap-2 transition-all duration-300 ${isTheirTurn ? "scale-105" : ""}`}>
-      {/* Name badge */}
-      <div className={`flex items-center gap-2 px-4 py-1.5 rounded-full border text-sm font-bold transition-all
-        ${isTheirTurn
-          ? "bg-yellow-400/20 border-yellow-400/60 text-yellow-300 shadow-lg shadow-yellow-400/20"
-          : "bg-slate-800/70 border-slate-700/50 text-slate-300"}`}>
-        {isTheirTurn && <span className="text-yellow-400 animate-pulse text-xs">▶</span>}
-        <span>{player.name}</span>
+    <motion.div 
+      animate={{ scale: isTheirTurn ? 1.05 : 1 }}
+      className="flex flex-col items-center gap-3"
+    >
+      <div className={cn(
+        "flex items-center gap-2 px-4 py-1.5 rounded-full border text-xs font-black transition-all duration-500",
+        isTheirTurn
+          ? "bg-primary/20 border-primary/50 text-primary shadow-[0_0_20px_rgba(124,58,237,0.3)]"
+          : "bg-slate-900/60 border-white/5 text-muted-foreground"
+      )}>
+        {isTheirTurn && <Zap className="w-3 h-3 animate-pulse text-primary" />}
+        <span className="uppercase tracking-widest">{player.name}</span>
         {player.calledUno && count === 1 && (
-          <span className="bg-red-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-bounce">UNO!</span>
+          <Badge variant="destructive" className="h-4 px-1.5 text-[8px] animate-bounce">UNO!</Badge>
         )}
-        <span className="text-yellow-400 font-black text-xs">★{player.score}</span>
+        <div className="flex items-center gap-1 ml-1 opacity-60">
+          <Trophy className="w-2.5 h-2.5" />
+          <span>{player.score}</span>
+        </div>
       </div>
 
-      {/* Card fan */}
-      <div className="relative flex items-end justify-center h-14" style={{ minWidth: `${shown * 14 + 36}px` }}>
-        {shown === 0 ? (
-          <span className="text-slate-600 text-xs font-semibold">No cards</span>
-        ) : (
-          Array.from({ length: shown }).map((_, i) => {
-            const totalSpread = Math.min(shown * 14, 160);
+      <div className="relative flex items-end justify-center h-16" style={{ minWidth: `${shown * 16 + 40}px` }}>
+        <AnimatePresence>
+          {Array.from({ length: shown }).map((_, i) => {
+            const totalSpread = Math.min(shown * 16, 180);
             const offset = shown > 1 ? (i / (shown - 1)) * totalSpread - totalSpread / 2 : 0;
-            const rotate = shown > 1 ? ((i / (shown - 1)) - 0.5) * 24 : 0;
+            const rotate = shown > 1 ? ((i / (shown - 1)) - 0.5) * 30 : 0;
             return (
-              <div key={i} className="absolute bottom-0" style={{ left: `calc(50% + ${offset}px - 18px)`, transform: `rotate(${rotate}deg)`, transformOrigin: "bottom center", zIndex: i }}>
+              <motion.div 
+                key={i}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0, x: offset, rotate }}
+                className="absolute origin-bottom"
+                style={{ zIndex: i }}
+              >
                 <UnoCardBack size="sm" />
-              </div>
+              </motion.div>
             );
-          })
-        )}
+          })}
+        </AnimatePresence>
       </div>
-      <span className="text-slate-500 text-xs">{count} {count === 1 ? "card" : "cards"}</span>
-    </div>
+      <span className="text-[10px] font-black uppercase tracking-widest text-slate-600">
+        {count} {count === 1 ? "Unit" : "Units"}
+      </span>
+    </motion.div>
   );
 }
 
@@ -76,66 +90,76 @@ function TableCenter({
   const currentHex = colorHex(state.currentColor);
 
   return (
-    <div className="relative flex items-center justify-center gap-8">
-
-      {/* Direction pill */}
-      <div className="flex flex-col items-center gap-1 absolute left-0">
-        <div className="w-9 h-9 rounded-full bg-slate-800/80 border border-slate-600 flex items-center justify-center text-lg shadow-lg"
-          title={state.direction === 1 ? "Clockwise" : "Counter-clockwise"}>
-          {state.direction === 1 ? "↻" : "↺"}
-        </div>
-        <span className="text-[10px] text-slate-500 font-semibold">DIR</span>
+    <div className="relative flex items-center justify-center gap-12 py-4">
+      {/* Direction Orbit */}
+      <div className="absolute inset-0 pointer-events-none">
+         <motion.div 
+           animate={{ rotate: state.direction === 1 ? 360 : -360 }}
+           transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
+           className="w-full h-full border border-dashed border-white/5 rounded-full opacity-50"
+         />
       </div>
 
       {/* Draw pile */}
-      <div className="flex flex-col items-center gap-2">
-        <div
+      <div className="flex flex-col items-center gap-3 z-10">
+        <motion.div
+          whileHover={isMyTurn && !hasJustDrawn ? { y: -5, scale: 1.05 } : {}}
+          whileTap={isMyTurn && !hasJustDrawn ? { scale: 0.95 } : {}}
           onClick={isMyTurn && !hasJustDrawn ? onDraw : undefined}
-          className={`relative transition-all duration-200
-            ${isMyTurn && !hasJustDrawn ? "cursor-pointer hover:-translate-y-2 hover:drop-shadow-[0_8px_16px_rgba(99,102,241,0.6)]" : "cursor-default"}`}
+          className={cn(
+            "relative transition-all duration-300",
+            isMyTurn && !hasJustDrawn ? "cursor-pointer" : "cursor-default grayscale opacity-60"
+          )}
         >
           <UnoCardBack size="lg" />
-          {/* Card count bubble */}
-          <div className="absolute -top-2 -right-2 min-w-[22px] h-[22px] rounded-full
-            bg-slate-700 border-2 border-slate-500 flex items-center justify-center
-            text-[11px] font-black text-slate-200 px-1 shadow">
+          <div className="absolute -top-3 -right-3 min-w-[28px] h-[28px] rounded-xl
+            bg-slate-900 border border-white/20 flex items-center justify-center
+            text-[12px] font-black text-white px-2 shadow-2xl">
             {state.deck.length}
           </div>
-          {/* Stacked effect */}
-          <div className="absolute -z-10 top-1 left-1 w-full h-full rounded-xl bg-slate-700 border border-slate-600" />
-          <div className="absolute -z-20 top-2 left-2 w-full h-full rounded-xl bg-slate-800 border border-slate-600" />
-        </div>
-        <div className="text-center">
-          <span className="text-xs font-semibold text-slate-400">Draw Pile</span>
+          {/* Visual Stack */}
+          <div className="absolute -z-10 translate-x-1 translate-y-1 w-full h-full rounded-2xl bg-slate-800 border border-white/5" />
+          <div className="absolute -z-20 translate-x-2 translate-y-2 w-full h-full rounded-2xl bg-slate-900 border border-white/5" />
+        </motion.div>
+        <div className="text-center space-y-1">
+          <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Logistics</span>
           {isMyTurn && !hasJustDrawn && (
-            <div className="text-[10px] text-indigo-400 font-bold animate-pulse mt-0.5">Tap to draw</div>
+            <div className="text-[9px] text-primary font-black animate-pulse uppercase tracking-wider">Acquire Unit</div>
           )}
         </div>
       </div>
 
       {/* Discard pile */}
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-3 z-10">
         <div className="relative">
-          <UnoCardComponent card={topCard} size="lg" />
-          {/* Extra cards peeking behind */}
+          <AnimatePresence mode="popLayout">
+            <motion.div
+              key={topCard.id}
+              initial={{ scale: 0.8, opacity: 0, rotate: -15 }}
+              animate={{ scale: 1, opacity: 1, rotate: 0 }}
+              className="relative"
+            >
+              <UnoCardComponent card={topCard} size="lg" />
+            </motion.div>
+          </AnimatePresence>
           {state.discardPile.length > 1 && (
             <>
-              <div className="absolute -z-10 -top-1 -left-1 w-full h-full rounded-xl bg-slate-700/60 border border-slate-600/50" />
-              <div className="absolute -z-20 -top-2 -left-2 w-full h-full rounded-xl bg-slate-800/40 border border-slate-600/30" />
+              <div className="absolute -z-10 translate-x-1 -translate-y-1 w-full h-full rounded-2xl bg-slate-800/60 border border-white/5" />
+              <div className="absolute -z-20 translate-x-2 -translate-y-2 w-full h-full rounded-2xl bg-slate-900/40 border border-white/5" />
             </>
           )}
         </div>
-        <span className="text-xs font-semibold text-slate-400">Discard Pile</span>
+        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Current Field</span>
       </div>
 
       {/* Current color indicator */}
-      <div className="flex flex-col items-center gap-1.5 absolute right-0">
-        <div
-          className="w-11 h-11 rounded-full border-4 border-slate-900 shadow-xl ring-2 ring-white/10 transition-all duration-500"
-          style={{ background: currentHex, boxShadow: `0 0 20px ${currentHex}88` }}
-          title={`Active color: ${state.currentColor}`}
+      <div className="absolute right-0 flex flex-col items-center gap-2">
+        <motion.div
+          animate={{ boxShadow: `0 0 30px ${currentHex}66` }}
+          className="w-14 h-14 rounded-2xl border-4 border-slate-950 shadow-2xl transition-all duration-700"
+          style={{ background: currentHex }}
         />
-        <span className="text-[10px] font-bold capitalize text-slate-400">{state.currentColor}</span>
+        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{state.currentColor}</span>
       </div>
     </div>
   );
@@ -162,101 +186,118 @@ function PlayerHand({
   const drawnIsPlayable = drawnCard ? playableIds.has(drawnCard) : false;
 
   return (
-    <div className="flex flex-col items-center gap-3 w-full">
-
-      {/* Player label bar */}
-      <div className="flex items-center justify-between w-full max-w-lg px-1">
-        <div className="flex items-center gap-2">
-          <div className={`w-2 h-2 rounded-full ${isMyTurn ? "bg-emerald-400 animate-pulse" : "bg-slate-600"}`} />
-          <span className="text-sm font-bold text-slate-300">{player.name}</span>
-          <span className="text-yellow-400 font-black text-xs">★{player.score}</span>
-          <span className="text-slate-500 text-xs">({player.hand.length} cards)</span>
+    <div className="flex flex-col items-center gap-6 w-full">
+      <div className="flex items-center justify-between w-full max-w-2xl px-4">
+        <div className="flex items-center gap-4">
+          <Badge variant={isMyTurn ? "default" : "outline"} className={cn(
+             "rounded-xl px-3 py-1 font-black tracking-widest uppercase transition-all duration-500",
+             isMyTurn ? "bg-primary shadow-[0_0_15px_rgba(124,58,237,0.4)]" : "border-white/5 text-muted-foreground opacity-50"
+          )}>
+            {player.name}
+          </Badge>
+          <div className="flex items-center gap-1.5 text-xs font-black text-slate-500 tracking-tighter italic">
+            <Trophy className="w-3 h-3" />
+            {player.score} PTS
+            <span className="mx-2 opacity-20">/</span>
+            <ArrowRight className="w-3 h-3" />
+            {player.hand.length} UNITS
+          </div>
         </div>
 
-        {/* UNO! button — appears when 1 card & hasn't called it yet */}
-        {player.hand.length === 1 && !player.calledUno && isMyTurn && (
-          <button onClick={onCallUno}
-            className="px-4 py-1.5 rounded-full bg-gradient-to-r from-red-500 to-red-700
-              text-white font-black text-sm animate-bounce shadow-lg shadow-red-500/40
-              hover:shadow-red-500/70 active:scale-95 transition-all border border-red-400/50">
-            🎴 UNO!
-          </button>
-        )}
-        {player.calledUno && player.hand.length === 1 && (
-          <span className="px-3 py-1 rounded-full bg-red-900/50 border border-red-500/40 text-red-400 text-xs font-black">
-            ✓ UNO Called!
-          </span>
-        )}
+        <AnimatePresence>
+          {player.hand.length === 1 && !player.calledUno && (
+            <motion.div
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0, opacity: 0 }}
+            >
+              <Button 
+                onClick={onCallUno}
+                variant="destructive"
+                className="rounded-2xl font-black uppercase tracking-widest italic animate-pulse"
+              >
+                CALL UNO!
+              </Button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Hand of cards — horizontal scroll */}
-      <div className="w-full overflow-x-auto pb-3 pt-1 px-2">
-        <div className="flex gap-2 w-max mx-auto" style={{ paddingBottom: "4px" }}>
-          {player.hand.map(card => {
-            const isPlayable = playableIds.has(card.id);
-            const isDrawnCard = card.id === drawnCard;
-            return (
-              <div key={card.id} className="relative flex-shrink-0">
-                {isDrawnCard && (
-                  <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-black text-indigo-400 whitespace-nowrap animate-pulse">
-                    DRAWN
-                  </div>
-                )}
-                <UnoCardComponent
-                  card={card}
-                  size="md"
-                  disabled={!isMyTurn || !isPlayable}
-                  selected={selectedCardId === card.id}
-                  playable={isMyTurn && isPlayable}
-                  onClick={() => onCardClick(card)}
-                />
-              </div>
-            );
-          })}
+      <div className="w-full relative px-8">
+        <div className="w-full overflow-x-auto pb-6 scrollbar-hide">
+          <motion.div 
+            className="flex gap-4 w-max mx-auto px-4"
+          >
+            <AnimatePresence mode="popLayout">
+              {player.hand.map((card, i) => {
+                const isPlayable = playableIds.has(card.id);
+                const isDrawn = card.id === drawnCard;
+                return (
+                  <motion.div 
+                    key={card.id}
+                    layout
+                    initial={{ opacity: 0, y: 30, scale: 0.8 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 1.1, y: -50 }}
+                    transition={{ delay: i * 0.05 }}
+                    className="relative"
+                  >
+                    {isDrawn && (
+                      <div className="absolute -top-6 left-1/2 -translate-x-1/2">
+                        <Badge className="bg-indigo-600 text-[8px] font-black py-0 px-1.5">NEW</Badge>
+                      </div>
+                    )}
+                    <UnoCardComponent
+                      card={card}
+                      size="md"
+                      disabled={!isMyTurn || !isPlayable}
+                      selected={selectedCardId === card.id}
+                      playable={isMyTurn && isPlayable}
+                      onClick={() => onCardClick(card)}
+                    />
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </motion.div>
         </div>
       </div>
 
-      {/* Action buttons */}
       {isMyTurn && (
-        <div className="flex items-center gap-3 flex-wrap justify-center">
+        <motion.div 
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex items-center gap-4"
+        >
           {selectedCardId && (
-            <button onClick={onPlaySelected}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500
-                text-white font-black text-sm shadow-lg shadow-emerald-500/30
-                hover:shadow-emerald-500/50 hover:scale-105 active:scale-95 transition-all">
-              ▶ Play Card
-            </button>
+            <Button onClick={onPlaySelected} className="h-12 px-8 rounded-2xl bg-emerald-600 hover:bg-emerald-500 font-black uppercase tracking-widest shadow-lg shadow-emerald-600/20">
+              Deploy Unit
+            </Button>
           )}
           {hasJustDrawn && drawnIsPlayable && !selectedCardId && (
-            <button onClick={() => drawnCard && onCardClick(player.hand.find(c => c.id === drawnCard)!)}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500
-                text-white font-black text-sm shadow-lg shadow-indigo-500/30
-                hover:scale-105 active:scale-95 transition-all">
-              ▶ Play Drawn Card
-            </button>
+            <Button onClick={() => drawnCard && onCardClick(player.hand.find(c => c.id === drawnCard)!)} 
+              className="h-12 px-8 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-black uppercase tracking-widest">
+              Deploy New Unit
+            </Button>
           )}
           {!hasJustDrawn && !selectedCardId && (
-            <button onClick={onDraw}
-              className="px-6 py-2.5 rounded-xl bg-slate-700 border border-slate-600
-                text-slate-200 font-bold text-sm hover:bg-slate-600 hover:scale-105 active:scale-95 transition-all">
-              🃏 Draw Card
-            </button>
+            <Button variant="secondary" onClick={onDraw} className="h-12 px-8 rounded-2xl bg-slate-800 hover:bg-slate-700 font-black uppercase tracking-widest border-white/5">
+              Acquire Module
+            </Button>
           )}
           {hasJustDrawn && (
-            <button onClick={onPass}
-              className="px-6 py-2.5 rounded-xl bg-slate-700 border border-slate-600
-                text-slate-200 font-bold text-sm hover:bg-slate-600 hover:scale-105 active:scale-95 transition-all">
-              ⏭ Pass Turn
-            </button>
+            <Button variant="outline" onClick={onPass} className="h-12 px-8 rounded-2xl border-white/10 font-black uppercase tracking-widest text-muted-foreground hover:text-white">
+              Pass Signal
+            </Button>
           )}
-        </div>
+        </motion.div>
       )}
 
-      {/* Waiting message when not your turn */}
       {!isMyTurn && (
-        <p className="text-slate-500 text-xs font-semibold animate-pulse">
-          Waiting for other player…
-        </p>
+        <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-slate-700 italic">
+          <Globe className="w-3 h-3" />
+          Synchronizing Neural Interface
+        </div>
       )}
     </div>
   );
@@ -296,7 +337,7 @@ function BoardView({
   const handleCardClick = (card: UnoCardType) => {
     if (!isMyTurn || !playableIds.has(card.id)) return;
     if (card.color === "wild") {
-      onPlayCard(card.id); // triggers color picker
+      onPlayCard(card.id);
     } else {
       if (selectedCardId === card.id) {
         onPlayCard(card.id);
@@ -317,80 +358,98 @@ function BoardView({
   const isWinner = state.winner === humanPlayerIndex;
 
   return (
-    <div className="flex flex-col w-full select-none relative min-h-0 gap-0">
-
-      {/* Color picker modal */}
-      {state.phase === "picking_color" && state.currentPlayerIndex === humanPlayerIndex && (
-        <ColorPicker onChoose={onChooseColor} />
-      )}
-
-      {/* ── Game Over overlay ─────────────────────────────────────────── */}
-      {state.phase === "game_over" && state.winner !== null && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center
-          bg-slate-950/95 backdrop-blur-xl rounded-2xl gap-5 animate-fade-in">
-          <div className="text-7xl animate-bounce">{isWinner ? "🏆" : "😔"}</div>
-          <div className="text-center">
-            <h2 className="text-4xl font-black text-white mb-1">
-              {isWinner ? "You Win!" : `${winnerName} Wins!`}
-            </h2>
-            <p className="text-slate-400 text-sm">
-              {isWinner ? "Incredible! You emptied your hand!" : "Better luck next round!"}
-            </p>
-          </div>
-          {/* Scoreboard */}
-          <div className="flex gap-3 flex-wrap justify-center">
-            {state.players.map(p => (
-              <div key={p.id}
-                className={`px-4 py-2.5 rounded-xl border text-center min-w-[80px]
-                  ${p.id === state.winner
-                    ? "bg-yellow-400/20 border-yellow-400/50"
-                    : "bg-slate-800 border-slate-700"}`}>
-                <div className="text-xs text-slate-400 font-semibold">{p.name}</div>
-                <div className={`text-2xl font-black ${p.id === state.winner ? "text-yellow-400" : "text-white"}`}>
-                  {p.score}<span className="text-sm font-bold ml-0.5">W</span>
+    <motion.div 
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="flex flex-col w-full gap-4 relative min-h-0"
+    >
+      <AnimatePresence>
+        {state.phase === "picking_color" && state.currentPlayerIndex === humanPlayerIndex && (
+          <motion.div 
+            initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
+            animate={{ opacity: 1, backdropFilter: "blur(12px)" }}
+            exit={{ opacity: 0, backdropFilter: "blur(0px)" }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-6"
+          >
+             <div className="text-center space-y-6">
+                <div className="space-y-1">
+                  <h3 className="text-2xl font-black italic tracking-tighter uppercase text-white">Override Color</h3>
+                  <p className="text-muted-foreground text-[10px] font-black uppercase tracking-widest">Identify target module signature</p>
                 </div>
-              </div>
-            ))}
-          </div>
-          <div className="flex gap-3">
-            <button onClick={onRestart}
-              className="px-7 py-3 rounded-2xl bg-gradient-to-r from-red-500 to-orange-500
-                text-white font-black hover:opacity-90 hover:scale-105 active:scale-95 transition-all shadow-xl">
-              🔄 Play Again
-            </button>
-            <button onClick={onLeave}
-              className="px-7 py-3 rounded-2xl bg-slate-800 border border-slate-700
-                text-slate-300 font-bold hover:bg-slate-700 active:scale-95 transition-all">
-              🚪 Leave
-            </button>
-          </div>
-        </div>
-      )}
+                <ColorPicker onChoose={onChooseColor} />
+             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* ── Turn Banner ──────────────────────────────────────────────── */}
-      <div className={`flex items-center justify-between px-4 py-2 rounded-xl mb-3 border transition-all duration-300
-        ${isMyTurn
-          ? "bg-emerald-900/40 border-emerald-500/50"
-          : isAIThinking
-          ? "bg-purple-900/30 border-purple-500/30"
-          : "bg-slate-800/40 border-slate-700/30"}`}>
-        <div className="flex items-center gap-2">
-          <div className={`w-2.5 h-2.5 rounded-full ${isMyTurn ? "bg-emerald-400 animate-pulse" : isAIThinking ? "bg-purple-400 animate-pulse" : "bg-slate-600"}`} />
-          <span className={`text-sm font-bold ${isMyTurn ? "text-emerald-300" : "text-slate-400"}`}>
-            {isMyTurn ? "Your Turn!" : isAIThinking ? "AI is thinking…" : `${state.players[state.currentPlayerIndex]?.name}'s turn`}
+      <AnimatePresence>
+        {state.phase === "game_over" && state.winner !== null && (
+          <motion.div 
+            initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
+            animate={{ opacity: 1, backdropFilter: "blur(16px)" }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-6"
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 30 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              transition={{ type: "spring", damping: 15 }}
+            >
+              <Card className="w-full max-w-[400px] border-white/10 bg-slate-900 shadow-[0_0_100px_-20px_rgba(124,58,237,0.3)]">
+                <CardContent className="p-10 flex flex-col items-center gap-8">
+                  <div className="relative">
+                    <div className="absolute inset-0 bg-primary/20 blur-3xl rounded-full" />
+                    <Trophy className={cn("relative w-20 h-20 mx-auto", isWinner ? "text-primary" : "text-slate-600")} />
+                  </div>
+                  
+                  <div className="text-center space-y-2">
+                    <h2 className="text-4xl font-black italic tracking-tighter text-white uppercase">
+                      {isWinner ? "System Champion" : "Neural Link Severed"}
+                    </h2>
+                    <p className="text-muted-foreground font-black uppercase tracking-[0.2em] text-[10px]">
+                      {isWinner ? "Module extraction successful" : `Target ${winnerName} remains active`}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 w-full">
+                    {state.players.map(p => (
+                      <div key={p.id} className={cn(
+                        "p-4 rounded-2xl border transition-all duration-500",
+                        p.id === state.winner ? "bg-primary/10 border-primary/40" : "bg-white/5 border-white/5 opacity-50"
+                      )}>
+                        <div className="text-[9px] font-black uppercase text-muted-foreground mb-1">{p.name}</div>
+                        <div className="text-2xl font-black italic text-white leading-none">{p.score}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-col gap-3 w-full">
+                    <Button onClick={onRestart} className="h-14 rounded-2xl bg-primary hover:bg-primary/80 font-black uppercase tracking-widest italic group">
+                      <RefreshCw className="mr-3 h-5 w-5 group-hover:rotate-180 transition-transform" />
+                      Restart Simulation
+                    </Button>
+                    <Button variant="ghost" onClick={onLeave} className="h-14 rounded-2xl text-muted-foreground hover:text-white font-black uppercase tracking-widest">
+                      <LogOut className="mr-3 h-5 w-5" />
+                      Deactivate
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="flex items-center justify-center gap-3 py-2 px-6 rounded-2xl bg-white/5 border border-white/5 backdrop-blur-sm">
+          <div className={cn(
+            "w-2 h-2 rounded-full",
+            isMyTurn ? "bg-emerald-500 animate-pulse" : isAIThinking ? "bg-primary animate-pulse" : "bg-slate-700"
+          )} />
+          <span className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400">
+            {isMyTurn ? "Local Interface Command" : isAIThinking ? "AI Processor Executing" : `Awaiting ${state.players[state.currentPlayerIndex]?.name} Action`}
           </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-slate-500 text-xs">Round {state.roundsPlayed + 1}</span>
-          <button onClick={onLeave}
-            className="text-slate-600 hover:text-slate-300 text-xs font-bold transition-colors px-2 py-1">
-            ✕ Leave
-          </button>
-        </div>
       </div>
 
-      {/* ── Opponent zone ─────────────────────────────────────────────── */}
-      <div className="flex justify-center gap-8 mb-4">
+      <div className="flex justify-center gap-10 mb-2">
         {opponents.map(opp => (
           <OpponentZone
             key={opp.id}
@@ -400,12 +459,11 @@ function BoardView({
         ))}
       </div>
 
-      {/* ── Table surface (green felt) ─────────────────────────────── */}
-      <div className="relative rounded-2xl p-5 mb-4 mx-1 border border-slate-600/30"
+      <div className="relative rounded-[3rem] p-8 border border-white/5 shadow-2xl overflow-hidden"
         style={{
-          background: "radial-gradient(ellipse at center, #14532d66 0%, #052e1655 60%, #0f172a44 100%)",
-          boxShadow: "inset 0 2px 20px rgba(0,0,0,0.4)",
+          background: "radial-gradient(circle at center, #1e293b 0%, #020617 100%)",
         }}>
+        <div className="absolute inset-0 bg-blue-900/5 backdrop-blur-[2px]" />
         <TableCenter
           state={state}
           isMyTurn={isMyTurn}
@@ -414,17 +472,15 @@ function BoardView({
         />
       </div>
 
-      {/* ── Action log ────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-center gap-2 mb-3 px-2">
-        <div className="flex-1 text-center px-3 py-1.5 rounded-xl bg-slate-800/60 border border-slate-700/30">
-          <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">{state.lastAction}</p>
-        </div>
+      <div className="flex items-center justify-center gap-3 px-6 py-3 rounded-2xl bg-white/5 border border-white/5">
+          <MessageSquare className="w-3 h-3 text-slate-500" />
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 italic">
+            LOG: {state.lastAction || "Awaiting initialization..."}
+          </p>
       </div>
 
-      {/* ── Divider ────────────────────────────────────────────────────── */}
-      <div className="h-px bg-gradient-to-r from-transparent via-slate-600/40 to-transparent mb-3" />
+      <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent my-2" />
 
-      {/* ── My hand ───────────────────────────────────────────────────── */}
       <PlayerHand
         player={myPlayer}
         isMyTurn={isMyTurn}
@@ -438,7 +494,7 @@ function BoardView({
         onCallUno={onCallUno}
         hasJustDrawn={hasJustDrawn}
       />
-    </div>
+    </motion.div>
   );
 }
 
@@ -472,32 +528,41 @@ function AIUnoView({ difficulty, onLeave }: { difficulty: AIDifficulty; onLeave:
 
 function OnlineUnoPlaceholder({ onLeave }: { onLeave: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-6 text-center animate-fade-in py-4">
-      <div className="text-6xl animate-bounce">🃏</div>
-      <div>
-        <h2 className="text-2xl font-black text-white mb-2">Online UNO</h2>
-        <p className="text-slate-400 text-sm max-w-xs leading-relaxed">
-          Online multiplayer for UNO requires a dedicated card game backend — coming soon!
+    <motion.div 
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex flex-col items-center gap-10 py-12 text-center"
+    >
+      <div className="relative">
+        <div className="absolute inset-0 bg-primary/20 blur-3xl animate-pulse" />
+        <Globe className="relative w-20 h-20 text-primary animate-spin-slow" />
+      </div>
+      <div className="space-y-4 max-w-md">
+        <h2 className="text-3xl font-black italic tracking-tighter uppercase text-white">Global Multiplayer</h2>
+        <p className="text-muted-foreground text-sm font-medium leading-relaxed">
+          The international UNO network is currently undergoing a core update. Stand by for real-time synchronization capabilities.
         </p>
       </div>
-      <div className="px-6 py-4 rounded-2xl bg-slate-800/60 border border-slate-700/50 text-left max-w-xs w-full">
-        <p className="text-slate-400 text-xs font-semibold mb-3 uppercase tracking-wider">Planned features</p>
-        <ul className="flex flex-col gap-2 text-sm text-slate-300">
-          {["🌐 Real-time room creation", "👥 2–4 players online", "🔔 UNO call enforcement", "💬 In-game chat"].map(f => (
-            <li key={f} className="flex items-center gap-2">{f}</li>
-          ))}
-        </ul>
-      </div>
-      <button onClick={onLeave}
-        className="px-6 py-3 rounded-2xl bg-gradient-to-r from-red-600 to-orange-500
-          text-white font-bold hover:opacity-90 active:scale-95 transition-all shadow-xl">
-        🚪 Back to Menu
-      </button>
-    </div>
+      <Card className="w-full max-w-sm border-white/5 bg-white/[0.02]">
+        <CardContent className="p-6 text-left">
+          <div className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-4">Development Roadmap</div>
+          <ul className="space-y-4">
+            {["Real-time Room Extraction", "Global Rival Matchmaking", "Encrypted Phase Signals", "Tactical Interface Feed"].map(item => (
+              <li key={item} className="flex items-center gap-3 text-xs font-black text-slate-300">
+                <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+      <Button variant="secondary" onClick={onLeave} className="h-14 px-10 rounded-2xl font-black uppercase tracking-widest italic group">
+        <LogOut className="mr-3 h-5 w-5 group-hover:-translate-x-1 transition-transform" />
+        Abandone Terminal
+      </Button>
+    </motion.div>
   );
 }
-
-// ── Main export ───────────────────────────────────────────────────────────────
 
 export default function UnoGame({ mode, difficulty = "medium", onLeave }: UnoGameProps) {
   if (mode === "local")  return <LocalUnoView onLeave={onLeave} />;
