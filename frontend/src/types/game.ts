@@ -3,7 +3,7 @@
 export type Player = "X" | "O";
 export type GameMode = "online" | "local" | "ai";
 export type AIDifficulty = "easy" | "medium" | "hard";
-export type GameType = "tictactoe" | "snake" | "pacman";
+export type GameType = "tictactoe" | "snake" | "pacman" | "2048";
 
 export interface PlayerEntry {
   id: string;

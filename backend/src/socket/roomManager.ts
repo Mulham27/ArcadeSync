@@ -2,7 +2,7 @@
 // Manages all active game rooms in memory
 
 export type Player = "X" | "O";
-export type GameType = "tictactoe" | "snake" | "pacman";
+export type GameType = "tictactoe" | "snake" | "pacman" | "2048";
 
 export interface TicTacToeGameState {
   board: string[]; // 9 squares, "" means empty

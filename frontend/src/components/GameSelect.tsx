@@ -29,6 +29,13 @@ const GAMES: { type: GameType; emoji: string; title: string; desc: string; gradi
     desc: "Eat the dots, avoid the ghosts. Can you clear the maze?",
     gradient: "from-yellow-600 to-orange-600",
   },
+  {
+    type: "2048",
+    emoji: "🔢",
+    title: "2048 Duel",
+    desc: "Race to build the 2048 tile! Play online or vs AI.",
+    gradient: "from-amber-500 to-orange-600",
+  },
 ];
 
 export default function GameSelect({ onSelectGame }: GameSelectProps) {

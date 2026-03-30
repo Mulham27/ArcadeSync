@@ -6,6 +6,7 @@ import http from "http";
 import cors from "cors";
 import { Server } from "socket.io";
 import { registerGameHandlers } from "./socket/gameHandler";
+import { register2048Handlers } from "./socket/game2048Handler";
 
 const PORT = process.env.PORT || 3001;
 
@@ -36,6 +37,7 @@ io.on("connection", (socket) => {
 
   // Register all game-related event handlers for this socket
   registerGameHandlers(io, socket);
+  register2048Handlers(io, socket);
 
   socket.on("disconnect", () => {
     console.log(`[Socket] Client disconnected: ${socket.id}`);
