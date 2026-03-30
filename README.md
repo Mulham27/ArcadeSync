@@ -1,49 +1,60 @@
-# ArcadeSync
+# ArcadeSync 🕹️
 
-ArcadeSync is a comprehensive multi-game arcade platform that brings classic gaming experiences into a unified, modern web application.
+ArcadeSync is a professional, multi-game arcade platform built with a modern, feature-based architecture. It provides a unified space for classic and modern web-based games with support for Local, AI, and Online multiplayer modes.
 
 ## 🎮 Features
 
-- **Multi-Game Space**: A centralized hub to select and launch different arcade games seamlessly.
-- **Classic Games**: Play timeless favorites including **Tic-Tac-Toe**, **Snake**, and **Pac-Man**.
-- **Versatile Game Modes**:
-  - **Local Multiplayer**: Play against a friend on the same device.
-  - **Online Multiplayer**: Connect and compete with players globally via real-time WebSockets.
-  - **Player vs AI**: Challenge the computer with adjustable difficulty levels (Easy, Medium, Hard) powered by advanced AI algorithms (e.g., Minimax for Tic-Tac-Toe).
-- **Responsive Controls**: Smooth, bug-free gameplay with intuitive keyboard controls for precise movement and responsive input handling.
-- **Scoreboard Tracking**: Keep track of game scores, including wins, losses, and draws for competitive play.
+| Game | Modes | Key Logic |
+| :--- | :--- | :--- |
+| **Tic-Tac-Toe** | Local / AI / Online | Minimax Algorithm, Real-time Sync |
+| **Snake** | Local / AI | Dynamic Growth, Self-collision physics |
+| **Pac-Man** | Local / AI | BFS Pathfinding for Ghosts, Power-pellets |
+| **UNO** | Local / AI | Full Rule Engine, Wild Card UI, Card Physics |
+| **2048** | Local / AI / Online | Grid Merging, Strategic AI decision-making |
+
+## 🏗️ Project Architecture (Bulletproof Design)
+
+The project follows a **Feature-Based** modular architecture for maximum maintainability and independent scaling.
+
+### Frontend (`/frontend`)
+Instead of global folders, everything is encapsulated within `src/features/`:
+- **Encapsulation**: Each game (e.g., `features/uno`) contains its own `components/`, `hooks/`, `utils/`, and `types.ts`.
+- **Global Synergy**: Common UI components and shared game types are maintained in root directories for consistency.
+
+### Backend (`/backend`)
+A pluggable handler system using **Socket.io**:
+- **Generic Room Manager**: A centralized, game-agnostic session tracker.
+- **Specialized Handlers**: Independent logic for TTT, 2048, and generic real-time synchronization.
 
 ## 💻 Tech Stack
 
-- **Frontend**: React, TypeScript, Vite
-- **Backend**: Node.js, WebSockets (ws)
-- **Tooling**: Convenient `start.sh` script to automate launching both frontend and backend services locally.
+- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Framer Motion
+- **Backend**: Node.js, Socket.io, TypeScript
+- **Tooling**: Unified `start.sh` automation, ESLint strict mode
 
 ## 🚀 Getting Started
 
-### ▶️ 1. Start the App
-The easiest way to start both the frontend and backend servers is using the provided start script. (In many editors, you can click a "Run" button directly on this code block):
-
+### 1. Unified Startup
+The fastest way to launch the entire ecosystem:
 ```bash
 ./start.sh
 ```
-This will automatically:
-- Install any missing dependencies
-- Start the WebSocket backend on `http://localhost:3001`
-- Start the Vite frontend on `http://localhost:5173`
+- **Backend**: `http://localhost:3001`
+- **Frontend**: `http://localhost:5173`
 
-### ⏸️ 2. Stop the App
-To stop the servers gracefully, press **`Ctrl + C`** in the terminal where `start.sh` is running. 
-
-> **Important:** Always stop the server gracefully using `Ctrl + C` before closing your terminal or opening a new one.
-
-### 🛑 3. Force Stop / Clean Ports (Fix 5174 issue)
-If you didn't stop the server properly, the Vite server will find port `5173` occupied and automatically switch to `5174`, causing an infinite browser reload loop.
-
-**How to fix it:**
-Run the following script to kill all lingering Node/Vite processes and free up the ports. Then you can start the app again!
-
+### 2. Manual Installation
+If you prefer running them separately:
 ```bash
-# Force stop all background ArcadeSync processes
+# Backend
+cd backend && npm install && npm run dev
+
+# Frontend
+cd frontend && npm install && npm run dev
+```
+
+## 🛠️ Maintenance & Cleanup
+If you encounter port conflicts (e.g., Vite switching to 5174):
+```bash
+# Force stop all lingering processes
 pkill -f "vite" ; pkill -f "node"
 ```
