@@ -14,6 +14,7 @@ import SymbolSelect from "./components/SymbolSelect";
 // New game components
 import SnakeGame from "./games/snake/SnakeGame";
 import PacmanGame from "./games/pacman/PacmanGame";
+import UnoGame from "./games/uno/UnoGame";
 
 // ── Helper: convert local/AI state to the shared TicTacToeGameState shape ──────────────
 function toGameState(
@@ -212,6 +213,10 @@ export default function App() {
 
     if (gameType === "pacman") {
       return <PacmanGame mode={mode} difficulty={difficulty} onLeave={handleBack} />;
+    }
+
+    if (gameType === "uno") {
+      return <UnoGame mode={mode} difficulty={difficulty} onLeave={handleBack} />;
     }
 
     return null;
