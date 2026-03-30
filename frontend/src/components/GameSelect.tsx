@@ -29,6 +29,13 @@ const GAMES: { type: GameType; emoji: string; title: string; desc: string; gradi
     desc: "Eat the dots, avoid the ghosts. Can you clear the maze?",
     gradient: "from-yellow-600 to-orange-600",
   },
+  {
+    type: "uno",
+    emoji: "🃏",
+    title: "UNO",
+    desc: "Race to empty your hand! Play cards, call UNO, and outsmart your opponents.",
+    gradient: "from-red-600 to-orange-500",
+  },
 ];
 
 export default function GameSelect({ onSelectGame }: GameSelectProps) {
