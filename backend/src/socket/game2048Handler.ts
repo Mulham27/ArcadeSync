@@ -23,9 +23,9 @@ interface RoomState {
   aiDifficulty?: "easy" | "medium" | "hard";
 }
 
-const rooms = new Map<string, RoomState>();
+import { getRoom, createRoom as createGenericRoom, getAllRooms } from "./roomManager";
 
-function createRoom(roomId: string): RoomState {
+function createRoomState(roomId: string): RoomState {
   return {
     id: roomId,
     players: {},
@@ -38,10 +38,10 @@ function createRoom(roomId: string): RoomState {
 export function register2048Handlers(io: Server, socket: Socket) {
   // ─── Join Room ──────────────────────────────────────────────────────────
   socket.on("2048:join", ({ roomId, playerId }: { roomId: string; playerId: string }) => {
-    let room = rooms.get(roomId);
+    let room = getRoom(roomId)?.gameState as RoomState;
     if (!room) {
-      room = createRoom(roomId);
-      rooms.set(roomId, room);
+      const roomObj = createGenericRoom(roomId, "2048", createRoomState(roomId));
+      room = roomObj.gameState;
     }
 
     if (Object.keys(room.players).length >= 2) {
@@ -68,10 +68,10 @@ export function register2048Handlers(io: Server, socket: Socket) {
 
   // ─── Join AI ────────────────────────────────────────────────────────────
   socket.on("2048:joinAI", ({ roomId, playerId, difficulty }: { roomId: string; playerId: string; difficulty: "easy" | "medium" | "hard" }) => {
-    let room = rooms.get(roomId);
+    let room = getRoom(roomId)?.gameState as RoomState;
     if (!room) {
-      room = createRoom(roomId);
-      rooms.set(roomId, room);
+      const roomObj = createGenericRoom(roomId, "2048", createRoomState(roomId));
+      room = roomObj.gameState;
     }
 
     socket.join(roomId);
@@ -85,7 +85,7 @@ export function register2048Handlers(io: Server, socket: Socket) {
 
   // ─── Move ───────────────────────────────────────────────────────────────
   socket.on("2048:move", ({ roomId, direction }: { roomId: string; direction: Direction }) => {
-    const room = rooms.get(roomId);
+    const room = getRoom(roomId)?.gameState as RoomState;
     if (!room || room.status !== "playing") return;
 
     const player = room.players[socket.id];
@@ -124,8 +124,9 @@ export function register2048Handlers(io: Server, socket: Socket) {
 
   // ─── Disconnect ─────────────────────────────────────────────────────────
   socket.on("disconnect", () => {
-    rooms.forEach((room, roomId) => {
-      if (room.players[socket.id]) {
+    getAllRooms().forEach((roomObj, roomId) => {
+      const room = roomObj.gameState as RoomState;
+      if (roomObj.gameType === "2048" && room.players[socket.id]) {
         delete room.players[socket.id];
         if (room.status === "playing") {
           const remaining = Object.keys(room.players).find(id => id !== "AI");
@@ -135,7 +136,7 @@ export function register2048Handlers(io: Server, socket: Socket) {
         }
         if (Object.keys(room.players).length === 0) {
           if (room.timer) clearTimeout(room.timer);
-          rooms.delete(roomId);
+          getAllRooms().delete(roomId);
         }
       }
     });
