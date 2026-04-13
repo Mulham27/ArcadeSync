@@ -1,0 +1,32 @@
+// Central icon bridge — re-exports react-icons/lu under the original lucide names
+// so all component files only need:  import { Trophy, ... } from "@/lib/icons"
+
+export {
+  LuTrophy       as Trophy,
+  LuSkull        as Skull,
+  LuRefreshCw    as RefreshCw,
+  LuLogOut       as LogOut,
+  LuArrowUp      as ArrowUp,
+  LuArrowDown    as ArrowDown,
+  LuArrowLeft    as ArrowLeft,
+  LuArrowRight   as ArrowRight,
+  LuZap          as Zap,
+  LuClock        as Clock,
+  LuUsers        as Users,
+  LuGamepad2     as Gamepad2,
+  LuInfo         as Info,
+  LuGlobe        as Globe,
+  LuShieldCheck  as ShieldCheck,
+  LuMessageSquare as MessageSquare,
+  LuHash         as Hash,
+  LuPlus         as Plus,
+  LuRocket       as Rocket,
+  LuBrain        as Brain,
+  LuSparkles     as Sparkles,
+  LuSword        as Sword,
+  LuChevronLeft  as ChevronLeft,
+  LuChevronRight as ChevronRight,
+  LuCopy         as Copy,
+  LuLoader        as Loader2,
+  LuCpu          as Cpu,
+} from "react-icons/lu";

@@ -6,6 +6,7 @@ import http from "http";
 import cors from "cors";
 import { Server } from "socket.io";
 import { registerGameHandlers } from "./socket/gameHandler";
+import { register2048Handlers } from "./socket/game2048Handler";
 
 const PORT = process.env.PORT || 3001;
 
@@ -36,6 +37,9 @@ io.on("connection", (socket) => {
 
   // Register all game-related event handlers for this socket
   registerGameHandlers(io, socket);
+  // register2048Handlers is now called within registerGameHandlers or kept separate.
+  // Actually, I'll keep it separate for a moment to avoid breaking 2048 until it's refactored.
+  register2048Handlers(io, socket);
 
   socket.on("disconnect", () => {
     console.log(`[Socket] Client disconnected: ${socket.id}`);
